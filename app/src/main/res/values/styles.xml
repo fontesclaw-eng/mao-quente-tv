@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tela cheia e fundo já na cor do jogo, para não piscar branco ao abrir. -->
+    <style name="Tema" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/noite</item>
+    </style>
+</resources>

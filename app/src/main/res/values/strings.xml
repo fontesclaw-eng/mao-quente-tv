@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mão quente</string>
+    <string name="sem_webview">Esta TV está sem o componente \"Android System WebView\", que o jogo usa para desenhar a tela. Instale ou atualize esse componente pela loja de aplicativos da TV e abra o jogo de novo.</string>
+</resources>

@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Cada compilação no GitHub ganha um número maior, para a TV aceitar o APK novo como atualização.
+def numero = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+
+android {
+    namespace 'app.maoquente.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'app.maoquente.tv'
+        minSdk 24
+        targetSdk 34
+        versionCode numero
+        versionName "1.${numero}"
+    }
+
+    // Chave de teste guardada no repositório (não é segredo): com ela todo APK sai com a mesma
+    // assinatura, e instalar uma versão nova por cima da antiga funciona sem desinstalar.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        abortOnError false
+    }
+}

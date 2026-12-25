@@ -1,0 +1,4 @@
+// O app não tem dependências: só o plugin do Android para empacotar o APK.
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

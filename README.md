@@ -1,0 +1,80 @@
+# Mão quente para Android TV
+
+Jogo de arremesso de basquete em que a câmera da TV enxerga o movimento da sua mão: você passa a mão
+pela bola, de baixo para cima, e ela voa para a cesta. Sem câmera, dá para jogar só com o controle remoto.
+
+Este repositório empacota a página do jogo (`app/src/main/assets/index.html`, a mesma da versão web)
+num app de Android TV. O GitHub compila o APK sozinho a cada envio para a branch `main`.
+
+## Baixar o APK
+
+1. Abra a aba **Actions** do repositório e espere a execução "Gerar APK" ficar verde (o APK sai em alguns minutos; o teste no emulador continua depois).
+2. Abra **Releases** (na página inicial do repositório, coluna da direita) e baixe `mao-quente-tv.apk`.
+
+Se o repositório for público, este endereço sempre entrega a versão mais recente, sem login:
+
+    https://github.com/fontesclaw-eng/mao-quente-tv/releases/latest/download/mao-quente-tv.apk
+
+Em repositório privado o download pede login no GitHub: baixe no celular ou no computador e leve o arquivo para a TV.
+
+## Instalar na TV
+
+1. Na TV, abra **Configurações** e procure **Segurança e restrições > Fontes desconhecidas** (fica dentro de "Aplicativos", "Preferências do dispositivo" ou "Privacidade", conforme a versão do sistema).
+2. Leve o APK para a TV por um destes caminhos:
+   - **Pen drive:** copie o APK para um pen drive, conecte na TV e abra o arquivo com um gerenciador de arquivos instalado pela Play Store da TV.
+   - **Pelo celular:** com um app de transferência como o Send Files to TV instalado no celular e na TV, na mesma rede Wi-Fi, envie o APK.
+   - **Pelo endereço (repositório público):** instale o app Downloader pela Play Store da TV e digite o endereço acima.
+3. Na lista de "Fontes desconhecidas", permita o app que vai abrir o APK (o gerenciador de arquivos, o Send Files to TV ou o Downloader).
+4. Abra o APK na TV e escolha **Instalar**. O jogo aparece na lista de apps como **Mão quente**.
+
+Para atualizar, instale o APK novo por cima do antigo. O recorde fica guardado.
+
+## Jogar
+
+- **Ligar a câmera:** a TV pergunta se o jogo pode usar a câmera. Escolha "Permitir".
+- **Posição da bola:** na primeira vez, use as setas do controle para deixar a bola ao alcance da sua mão na imagem e confirme com OK.
+- **Aquecimento:** os três primeiros arremessos servem para o jogo medir a força do seu gesto.
+- **Valendo:** 60 segundos. A cada duas cestas a distância muda (lance livre, meia distância, três pontos). Três cestas seguidas acendem a "mão quente" e os pontos dobram.
+- **Voltar** no controle: pausa, posição da bola e ajustes (mão direita ou esquerda, sensibilidade, som). Na tela inicial, Voltar fecha o jogo.
+- **Sem câmera:** "Jogar com o controle remoto". Aperte OK quando o marcador de força estiver na faixa clara.
+
+Fique a uns 2 ou 3 metros da TV, num lugar iluminado, e sem gente passando atrás de você.
+
+## Se a câmera não ligar
+
+O jogo mostra o motivo na tela inicial, com o nome do erro e quantas câmeras a TV apresentou:
+
+- **"A TV não mostrou nenhuma câmera ao jogo" (câmeras vistas: 0):** confira se a câmera está encaixada e com a tampa aberta, e teste-a no app de videochamada da TV. Se a câmera funciona lá e não aparece aqui, esse modelo não entrega a câmera a apps comuns: jogue pelo controle remoto.
+- **"A TV não liberou a câmera para o jogo":** em Configurações > Aplicativos > Mão quente > Permissões, permita a câmera.
+- **"A câmera está em uso por outro programa":** feche o app de videochamada e tente de novo.
+
+Quem usa `adb` vê o diagnóstico completo com `adb logcat -s MaoQuente`.
+
+## Privacidade
+
+O app pede uma única permissão, a de câmera, e não tem permissão de internet. A imagem é analisada
+na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é gravado nem enviado.
+
+## Como o projeto está montado
+
+| Caminho | O que é |
+| --- | --- |
+| `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. |
+| `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, repassa a permissão de câmera e traduz o controle remoto. |
+| `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
+| `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
+| `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
+| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle e guarda fotos da tela. |
+| `.github/workflows/apk.yml` | A receita que o GitHub segue para compilar, publicar e testar. |
+
+O resultado do teste no emulador (fotos e registro) fica em **Actions > a execução > Artifacts > teste-no-emulador**.
+Se quiser economizar minutos do GitHub, apague do `apk.yml` os três passos finais, do "Liberar a virtualização" em diante.
+
+## Compilar no computador (opcional)
+
+Com o Android Studio, abra a pasta do projeto e rode. Pela linha de comando, com JDK 17 e o Android SDK instalados:
+
+    python3 tools/baixar_fontes.py app/src/main/assets/fonts
+    ./gradlew assembleDebug
+
+O APK sai em `app/build/outputs/apk/debug/app-debug.apk`.

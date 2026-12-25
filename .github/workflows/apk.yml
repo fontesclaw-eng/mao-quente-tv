@@ -1,0 +1,99 @@
+name: Gerar APK
+
+# A cada envio para a branch main (ou pelo botão "Run workflow"), o GitHub compila o app,
+# publica o APK em Releases e faz um teste rápido num emulador de Android TV.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # para publicar o APK em Releases
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Compilar, publicar e testar
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Baixar o projeto
+        uses: actions/checkout@v6
+
+      - name: Preparar o Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Trazer as fontes do jogo para dentro do app
+        run: python3 tools/baixar_fontes.py app/src/main/assets/fonts
+
+      - name: Conferir o Android SDK da máquina
+        continue-on-error: true
+        run: |
+          sdk="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "SDK em: $sdk"
+          ls "$sdk/platforms" "$sdk/build-tools" || true
+          gerente="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$gerente" ]; then
+            (yes || true) | "$gerente" --licenses > /dev/null || true
+            "$gerente" "platforms;android-34" "build-tools;34.0.0" | tail -n 3 || true
+          fi
+
+      - name: Compilar o APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk mao-quente-tv.apk
+          ls -l mao-quente-tv.apk
+
+      - name: Guardar o APK nesta execução
+        uses: actions/upload-artifact@v7
+        with:
+          name: mao-quente-tv
+          path: mao-quente-tv.apk
+
+      - name: Publicar o APK em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          versao="v${{ github.run_number }}"
+          notas="APK gerado automaticamente a partir de ${GITHUB_SHA::7}. Como instalar na TV: veja o LEIAME do repositório."
+          gh release create "$versao" mao-quente-tv.apk --title "Mão quente TV $versao" --notes "$notas" --latest \
+            || gh release upload "$versao" mao-quente-tv.apk --clobber
+
+      # Daqui para baixo é só conferência: se o emulador falhar, o APK acima continua publicado.
+      - name: Liberar a virtualização para o emulador
+        continue-on-error: true
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Testar num emulador de Android TV
+        continue-on-error: true
+        timeout-minutes: 25
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash tools/teste_emulador.sh mao-quente-tv.apk teste
+
+      - name: Guardar as fotos e o registro do teste
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: teste-no-emulador
+          path: teste/
+          if-no-files-found: ignore
