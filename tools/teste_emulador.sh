@@ -78,6 +78,31 @@ foto 6-posicao-da-bola
 tecla KEYCODE_DPAD_CENTER 4            # confirma a posição da bola
 foto 7-aquecimento
 
+# Diagnóstico da câmera: Voltar (pausa) > Ajustes > último botão. Depois, "Procurar a câmera de novo" reabre o app.
+tecla KEYCODE_BACK 1.5
+tecla KEYCODE_DPAD_DOWN
+tecla KEYCODE_DPAD_DOWN
+tecla KEYCODE_DPAD_CENTER 1.5          # Ajustes
+tecla KEYCODE_DPAD_UP                  # dá a volta até o último botão: Diagnóstico da câmera
+diags=$(conta "diag: Android (Camera2)")
+tecla KEYCODE_DPAD_CENTER 2
+foto 8-diagnostico
+if espera 5 "diag: Android (Camera2)" "$diags"; then echo "OK: a tela de diagnóstico abre e lista as câmeras do Android"
+else echo "::notice::A tela de diagnóstico não abriu pelo caminho Voltar > Ajustes (veja a foto 8)"; fi
+antes=$(adb shell pidof "$APP" | tr -d '\r')
+prontos=$(conta "pronto, tela")
+ligadas=$(conta "câmera ligada")
+tecla KEYCODE_DPAD_CENTER 1            # Procurar a câmera de novo: fecha o processo e reabre já ligando a câmera
+if espera 40 "pronto, tela" "$prontos" && espera 15 "câmera ligada" "$ligadas"; then
+  depois=$(adb shell pidof "$APP" | tr -d '\r')
+  if [ -n "$depois" ] && [ "$antes" != "$depois" ]; then echo "OK: o app reabriu num processo novo ($antes -> $depois) e ligou a câmera sozinho"
+  else echo "::notice::O app ligou a câmera de novo, mas o processo parece o mesmo ($antes -> $depois)"; fi
+else
+  echo "::notice::O app não reabriu sozinho depois de \"Procurar a câmera de novo\" (veja a foto 9)"
+fi
+sleep 3
+foto 9-depois-de-reabrir
+
 adb logcat -d > "$OUT/registro-completo.txt" 2>/dev/null || true
 registro
 echo "----- registro do app -----"

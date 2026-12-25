@@ -4,6 +4,8 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.annotation.TargetApi;
 import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -17,6 +19,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
@@ -39,11 +42,12 @@ import java.util.Map;
 /**
  * Mão quente para Android TV.
  *
- * O jogo inteiro é a página assets/index.html, a mesma da versão web. Esta tela só faz quatro coisas:
+ * O jogo inteiro é a página assets/index.html, a mesma da versão web. Esta tela só faz cinco coisas:
  * 1. entrega os arquivos do pacote à página num endereço https de mentira (a câmera só funciona em página https);
- * 2. repassa à página a permissão de câmera, depois de a pessoa autorizar na TV;
+ * 2. pede a permissão de câmera à pessoa e a repassa à página;
  * 3. traduz o botão OK do controle para Enter e entrega o botão Voltar ao jogo;
- * 4. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet.
+ * 4. conta à página o que o Android enxerga de câmera (tela de diagnóstico) e reabre o jogo para procurá-la de novo;
+ * 5. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "MaoQuente";
@@ -51,19 +55,26 @@ public class MainActivity extends Activity {
     private static final String INICIO = "https://" + HOST + "/index.html";
     private static final int PEDIDO_CAMERA = 1;
     private static final int COR_NOITE = 0xFF0D0F24;
+    private static final String EXTRA_LIGAR = "ligar";   // o jogo foi reaberto para procurar a câmera: liga sem esperar o botão
 
     private static int quedas;          // quantas vezes seguidas o processo da página caiu
     private static long ultimaQueda;
+    // O WebView procura as câmeras uma vez e guarda a resposta enquanto o processo do app vive.
+    // Depois de uma busca que não achou nenhuma, a tentativa seguinte precisa de um processo novo.
+    private static volatile boolean semCamera;
 
     private WebView web;
-    private PermissionRequest pedidoPendente;
+    private PermissionRequest pedidoPendente;   // pedido de vídeo do WebView esperando a resposta da pessoa
+    private boolean perguntaDoJogo;             // a página pediu a permissão antes de procurar a câmera
+    private volatile boolean ligarAoAbrir;
     private boolean tentouPlanoB;
 
-    @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        ligarAoAbrir = getIntent() != null && getIntent().getBooleanExtra(EXTRA_LIGAR, false);
 
         try {
             web = new WebView(this);
@@ -90,6 +101,7 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new Pagina());
         web.setWebChromeClient(new Navegador());
+        web.addJavascriptInterface(new Ponte(), "MaoQuenteApp");   // só a página do pacote carrega aqui dentro
         setContentView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         web.requestFocus();
         telaCheia();
@@ -269,11 +281,77 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != PEDIDO_CAMERA || pedidoPendente == null) return;
-        PermissionRequest request = pedidoPendente;
-        pedidoPendente = null;
-        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) liberarVideo(request);
-        else request.deny();
+        if (requestCode != PEDIDO_CAMERA) return;
+        boolean concedida = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (pedidoPendente != null) {
+            PermissionRequest request = pedidoPendente;
+            pedidoPendente = null;
+            if (concedida) liberarVideo(request);
+            else request.deny();
+        }
+        if (perguntaDoJogo) {
+            perguntaDoJogo = false;
+            avisarPagina(concedida);
+        }
+    }
+
+    /* ---------- o que a página pode pedir ao app ---------- */
+
+    private final class Ponte {
+        /** Texto da tela de diagnóstico: o que o Android enxerga de câmera, de USB e de WebView. */
+        @JavascriptInterface
+        public String diagnostico() {
+            return Diagnostico.texto(MainActivity.this);
+        }
+
+        /** A TV pergunta pela câmera antes de a página procurá-la; a resposta volta em window.maoQuentePermissao. */
+        @JavascriptInterface
+        public void pedirCamera() {
+            runOnUiThread(MainActivity.this::perguntarPelaCamera);
+        }
+
+        @JavascriptInterface
+        public void anotarSemCamera() {
+            semCamera = true;
+        }
+
+        @JavascriptInterface
+        public boolean precisaReabrir() {
+            return semCamera;
+        }
+
+        @JavascriptInterface
+        public boolean ligarAoAbrir() {
+            boolean sim = ligarAoAbrir;
+            ligarAoAbrir = false;
+            return sim;
+        }
+
+        @JavascriptInterface
+        public void reiniciar(final boolean ligar) {
+            runOnUiThread(() -> reabrir(ligar));
+        }
+    }
+
+    private void perguntarPelaCamera() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            avisarPagina(true);
+            return;
+        }
+        perguntaDoJogo = true;
+        requestPermissions(new String[]{Manifest.permission.CAMERA}, PEDIDO_CAMERA);
+    }
+
+    private void avisarPagina(boolean concedida) {
+        if (web != null) web.evaluateJavascript("window.maoQuentePermissao&&window.maoQuentePermissao(" + concedida + ")", null);
+    }
+
+    /** Fecha o processo e abre o jogo de novo, para o WebView procurar as câmeras do zero. */
+    private void reabrir(boolean ligar) {
+        Intent novo = Intent.makeRestartActivityTask(new ComponentName(this, MainActivity.class));
+        novo.putExtra(EXTRA_LIGAR, ligar);
+        startActivity(novo);
+        System.exit(0);   // logo em seguida, antes de o Android entregar a tela nova a este processo
     }
 
     /* ---------- controle remoto ---------- */

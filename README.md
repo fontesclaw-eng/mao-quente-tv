@@ -42,9 +42,11 @@ Fique a uns 2 ou 3 metros da TV, num lugar iluminado, e sem gente passando atrá
 
 ## Se a câmera não ligar
 
-O jogo mostra o motivo na tela inicial, com o nome do erro e quantas câmeras a TV apresentou:
+O jogo mostra o motivo na tela inicial e oferece o botão **Diagnóstico da câmera**. Essa tela lista o que a TV,
+o Android e o jogo enxergam: versão do Android e do WebView, câmeras que o Android oferece aos apps e aparelhos
+ligados nas portas USB. Ela também abre por Voltar > Ajustes > Diagnóstico da câmera.
 
-- **"A TV não mostrou nenhuma câmera ao jogo" (câmeras vistas: 0):** confira se a câmera está encaixada e com a tampa aberta, e teste-a no app de videochamada da TV. Se a câmera funciona lá e não aparece aqui, esse modelo não entrega a câmera a apps comuns: jogue pelo controle remoto.
+- **"A TV não mostrou nenhuma câmera ao jogo":** confira se a câmera está encaixada e com a tampa aberta, e teste-a no app de videochamada da TV. Depois escolha "Ligar a câmera" de novo: o jogo fecha, reabre e procura a câmera do zero. Se a câmera funciona no app de videochamada e o diagnóstico mostra "Android (Camera2): 0 câmeras", esse modelo não entrega a câmera a apps comuns: jogue pelo controle remoto.
 - **"A TV não liberou a câmera para o jogo":** em Configurações > Aplicativos > Mão quente > Permissões, permita a câmera.
 - **"A câmera está em uso por outro programa":** feche o app de videochamada e tente de novo.
 
@@ -60,7 +62,8 @@ na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é
 | Caminho | O que é |
 | --- | --- |
 | `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. |
-| `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, repassa a permissão de câmera e traduz o controle remoto. |
+| `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. |
+| `app/src/main/java/app/maoquente/tv/Diagnostico.java` | Monta o texto da tela de diagnóstico da câmera. Só lê informações do aparelho. |
 | `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
 | `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
 | `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
