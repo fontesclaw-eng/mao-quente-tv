@@ -15,6 +15,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.Surface;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -42,12 +43,14 @@ import java.util.Map;
 /**
  * Mão quente para Android TV.
  *
- * O jogo inteiro é a página assets/index.html, a mesma da versão web. Esta tela só faz cinco coisas:
+ * O jogo inteiro é a página assets/index.html, a mesma da versão web. Esta tela só faz seis coisas:
  * 1. entrega os arquivos do pacote à página num endereço https de mentira (a câmera só funciona em página https);
  * 2. pede a permissão de câmera à pessoa e a repassa à página;
  * 3. traduz o botão OK do controle para Enter e entrega o botão Voltar ao jogo;
  * 4. conta à página o que o Android enxerga de câmera (tela de diagnóstico) e reabre o jogo para procurá-la de novo;
- * 5. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet.
+ * 5. lê a câmera pelo Android e entrega a imagem reduzida à página, nas TVs em que a página não enxerga a câmera
+ *    (veja CameraNativa);
+ * 6. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "MaoQuente";
@@ -56,6 +59,8 @@ public class MainActivity extends Activity {
     private static final int PEDIDO_CAMERA = 1;
     private static final int COR_NOITE = 0xFF0D0F24;
     private static final String EXTRA_LIGAR = "ligar";   // o jogo foi reaberto para procurar a câmera: liga sem esperar o botão
+    // Só para o teste automático: usa direto a câmera lida pelo app, por um dos caminhos de CameraNativa (0 a 3).
+    private static final String EXTRA_NATIVA = "camera_nativa";
 
     private static int quedas;          // quantas vezes seguidas o processo da página caiu
     private static long ultimaQueda;
@@ -64,6 +69,8 @@ public class MainActivity extends Activity {
     private static volatile boolean semCamera;
 
     private WebView web;
+    private CameraNativa cameraNativa;          // a câmera lida pelo app, para as TVs em que o WebView não a enxerga
+    private volatile int caminhoForcado = -1;
     private PermissionRequest pedidoPendente;   // pedido de vídeo do WebView esperando a resposta da pessoa
     private boolean perguntaDoJogo;             // a página pediu a permissão antes de procurar a câmera
     private volatile boolean ligarAoAbrir;
@@ -75,6 +82,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         ligarAoAbrir = getIntent() != null && getIntent().getBooleanExtra(EXTRA_LIGAR, false);
+        caminhoForcado = getIntent() == null ? -1 : getIntent().getIntExtra(EXTRA_NATIVA, -1);
+        cameraNativa = new CameraNativa(this);
 
         try {
             web = new WebView(this);
@@ -310,6 +319,42 @@ public class MainActivity extends Activity {
             runOnUiThread(MainActivity.this::perguntarPelaCamera);
         }
 
+        /** Quantas câmeras o Android lista agora. Se a página não achou nenhuma e aqui há, o app lê a câmera para ela. */
+        @JavascriptInterface
+        public int camerasDoAndroid() {
+            return Diagnostico.camerasDoAndroid(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean preferirCameraNativa() {
+            return caminhoForcado >= 0;
+        }
+
+        /** Começa a abrir a câmera pelo Android. Daí em diante a página acompanha por cameraNativaEstado e por quadro. */
+        @JavascriptInterface
+        public boolean cameraNativaLigar() {
+            if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false;
+            int caminho = caminhoForcado >= CameraNativa.SO_ANTIGA && caminhoForcado <= CameraNativa.TESTE_DA_TROCA ? caminhoForcado : CameraNativa.AUTOMATICO;
+            cameraNativa.ligar(caminho, giroDaTela());
+            return true;
+        }
+
+        @JavascriptInterface
+        public void cameraNativaDesligar() {
+            cameraNativa.desligar();
+        }
+
+        @JavascriptInterface
+        public String cameraNativaEstado() {
+            return CameraNativa.estado;
+        }
+
+        /** O quadro mais recente da câmera lida pelo app, já reduzido para a grade do jogo (veja CameraNativa.quadro). */
+        @JavascriptInterface
+        public String quadro(int depoisDe, int largura, int altura) {
+            return cameraNativa.quadro(depoisDe, largura, altura);
+        }
+
         @JavascriptInterface
         public void anotarSemCamera() {
             semCamera = true;
@@ -344,6 +389,25 @@ public class MainActivity extends Activity {
 
     private void avisarPagina(boolean concedida) {
         if (web != null) web.evaluateJavascript("window.maoQuentePermissao&&window.maoQuentePermissao(" + concedida + ")", null);
+    }
+
+    /** Quanto a tela está girada em relação à posição natural do aparelho. Numa TV, zero. */
+    @SuppressWarnings("deprecation")
+    private int giroDaTela() {
+        try {
+            switch (getWindowManager().getDefaultDisplay().getRotation()) {
+                case Surface.ROTATION_90:
+                    return 90;
+                case Surface.ROTATION_180:
+                    return 180;
+                case Surface.ROTATION_270:
+                    return 270;
+                default:
+                    return 0;
+            }
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
     /** Fecha o processo e abre o jogo de novo, para o WebView procurar as câmeras do zero. */
@@ -392,6 +456,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         if (web != null) web.onPause();   // a página percebe que saiu da frente e desliga a câmera
+        if (cameraNativa != null) cameraNativa.desligar();   // a câmera lida pelo app não fica ligada com o jogo fora da frente
         super.onPause();
     }
 

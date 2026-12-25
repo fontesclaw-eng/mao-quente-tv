@@ -40,6 +40,7 @@ final class Diagnostico {
         s.append(cameraAntiga());
         s.append(recursos(c));
         s.append(usb(c));
+        s.append("Câmera lida pelo app: ").append(CameraNativa.estado).append('\n');
         return s.toString();
     }
 
@@ -72,6 +73,16 @@ final class Diagnostico {
 
     private static String plural(int n) {
         return n + (n == 1 ? " câmera" : " câmeras");
+    }
+
+    /** Quantas câmeras o Android lista agora, para o jogo saber se vale ler a câmera pelo app. */
+    static int camerasDoAndroid(Context c) {
+        try {
+            CameraManager m = (CameraManager) c.getSystemService(Context.CAMERA_SERVICE);
+            return m == null ? 0 : m.getCameraIdList().length;
+        } catch (Throwable e) {
+            return 0;
+        }
     }
 
     /** A lista que os apps de hoje usam, e a mesma que o WebView consulta. */

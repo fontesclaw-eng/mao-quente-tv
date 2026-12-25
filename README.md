@@ -43,10 +43,17 @@ Fique a uns 2 ou 3 metros da TV, num lugar iluminado, e sem gente passando atrá
 ## Se a câmera não ligar
 
 O jogo mostra o motivo na tela inicial e oferece o botão **Diagnóstico da câmera**. Essa tela lista o que a TV,
-o Android e o jogo enxergam: versão do Android e do WebView, câmeras que o Android oferece aos apps e aparelhos
-ligados nas portas USB. Ela também abre por Voltar > Ajustes > Diagnóstico da câmera.
+o Android e o jogo enxergam: versão do Android e do WebView, câmeras que o Android oferece aos apps, aparelhos
+ligados nas portas USB e como foi a última tentativa de ligar a câmera. Ela também abre por Voltar > Ajustes > Diagnóstico da câmera.
 
-- **"A TV não mostrou nenhuma câmera ao jogo":** confira se a câmera está encaixada e com a tampa aberta, e teste-a no app de videochamada da TV. Depois escolha "Ligar a câmera" de novo: o jogo fecha, reabre e procura a câmera do zero. Se a câmera funciona no app de videochamada e o diagnóstico mostra "Android (Camera2): 0 câmeras", esse modelo não entrega a câmera a apps comuns: jogue pelo controle remoto.
+O jogo procura a câmera de dois jeitos. Primeiro pela própria página, como um site faria. Em algumas TVs o Android
+tem a câmera e a página não recebe nenhuma (aconteceu numa TCL com Android 9, em que a câmera embutida aparece para o
+sistema como `/dev/video0`). Nesse caso o app lê a câmera direto pelo Android e entrega à página só uma imagem pequena,
+em tons de cinza, de cada quadro. No diagnóstico, isso aparece na linha "Câmera lida pelo app", com o caminho usado,
+os quadros por segundo e o brilho médio da imagem (perto de zero quer dizer câmera tapada ou recolhida).
+
+- **"A TV não entregou nenhuma câmera ao jogo":** confira se a câmera está encaixada e com a tampa aberta, e teste-a no app de videochamada da TV. Depois escolha "Ligar a câmera" de novo: o jogo fecha, reabre e procura a câmera do zero. Se a câmera funciona no app de videochamada e o diagnóstico mostra "Android (Camera2): 0 câmeras", esse modelo não entrega a câmera a apps comuns: jogue pelo controle remoto.
+- **"A TV tem câmera, mas ela não entregou imagem ao jogo":** o Android lista a câmera, mas ela não abriu ou não mandou quadros. Tente de novo; se continuar, a linha "Câmera lida pelo app" do diagnóstico traz o erro.
 - **"A TV não liberou a câmera para o jogo":** em Configurações > Aplicativos > Mão quente > Permissões, permita a câmera.
 - **"A câmera está em uso por outro programa":** feche o app de videochamada e tente de novo.
 
@@ -56,6 +63,7 @@ Quem usa `adb` vê o diagnóstico completo com `adb logcat -s MaoQuente`.
 
 O app pede uma única permissão, a de câmera, e não tem permissão de internet. A imagem é analisada
 na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é gravado nem enviado.
+Isso vale também quando é o app que lê a câmera: cada quadro vira uma grade pequena de pontos e é descartado em seguida.
 
 ## Como o projeto está montado
 
@@ -63,11 +71,12 @@ na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é
 | --- | --- |
 | `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. |
 | `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. |
+| `app/src/main/java/app/maoquente/tv/CameraNativa.java` | Lê a câmera pelo Android (Camera2, com a API antiga de reserva) quando a página não a enxerga, e reduz cada quadro para a grade do jogo. |
 | `app/src/main/java/app/maoquente/tv/Diagnostico.java` | Monta o texto da tela de diagnóstico da câmera. Só lê informações do aparelho. |
 | `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
 | `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
 | `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
-| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera e guarda fotos da tela. |
+| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera, força a câmera lida pelo app por cada caminho e guarda fotos da tela. |
 | `.github/workflows/apk.yml` | A receita que o GitHub segue para compilar, publicar e testar. |
 
 As fotos e o registro do teste mais recente ficam na branch [`teste-emulador`](../../tree/teste-emulador) do repositório

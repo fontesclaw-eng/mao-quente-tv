@@ -54,6 +54,7 @@ confere 5 "fase attract" "$inicios" "o Voltar abre a pausa e dá para sair para 
 
 # Câmera pelo caminho de verdade: o app está sem a permissão, a TV pergunta e o OK do controle responde.
 # Daqui em diante é informativo: o emulador pode não ter câmera, e a pergunta muda de uma versão do Android para outra.
+camera_do_emulador=0
 ligadas=$(conta "câmera ligada")
 tecla KEYCODE_DPAD_CENTER 5            # "Ligar a câmera": deve abrir a pergunta da TV
 foto 5-pergunta-da-camera
@@ -61,6 +62,7 @@ adb shell dumpsys window 2>/dev/null | grep -m 1 mCurrentFocus | sed 's/^ */Jane
 tecla KEYCODE_DPAD_CENTER 1            # confirma a opção em foco
 if espera 10 "câmera ligada" "$ligadas"; then
   echo "OK: a TV perguntou, o OK do controle permitiu e a câmera ligou"
+  camera_do_emulador=1
 else
   echo "::notice::A pergunta de permissão não se resolveu com um OK (veja a foto 5); repetindo com a permissão concedida por fora"
   adb shell am force-stop "$APP"
@@ -70,7 +72,7 @@ else
   espera 60 "pronto, tela" "$prontos" || true
   sleep 3
   tecla KEYCODE_DPAD_CENTER 1
-  if espera 10 "câmera ligada" "$ligadas"; then echo "OK: com a permissão já concedida, a câmera do emulador chegou ao jogo"
+  if espera 10 "câmera ligada" "$ligadas"; then echo "OK: com a permissão já concedida, a câmera do emulador chegou ao jogo"; camera_do_emulador=1
   else echo "::notice::Câmera no emulador: $(grep -o 'câmera recusada.*' "$OUT/registro.txt" | tail -n 1) (o emulador pode não ter câmera)"; fi
 fi
 sleep 3
@@ -102,6 +104,33 @@ else
 fi
 sleep 3
 foto 9-depois-de-reabrir
+
+# Câmera lida pelo app, para as TVs em que a página não enxerga a câmera do Android. O teste força esse caminho
+# três vezes: só pela Camera2, só pela API antiga e com a Camera2 "muda", para o app trocar sozinho para a antiga.
+# Em cada uma, o jogo tem de receber quadros durante 3 s. Com câmera no emulador, uma falha aqui reprova o teste.
+n=10
+for caminho in 2 1 3; do
+  case "$caminho" in
+    2) nome="Camera2"; trecho="quadros em 3 s: ligada (Camera2" ;;
+    1) nome="API antiga"; trecho="quadros em 3 s: ligada (API antiga" ;;
+    *) nome="troca da Camera2 para a API antiga"; trecho="quadros em 3 s: ligada (API antiga.*a Camera2 falhou: sem imagem" ;;
+  esac
+  adb shell am force-stop "$APP"
+  prontos=$(conta "pronto, tela")
+  quadros=$(conta "$trecho")
+  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa "$caminho" > /dev/null
+  if espera 40 "pronto, tela" "$prontos" && espera 40 "$trecho" "$quadros"; then
+    echo "OK: câmera lida pelo app ($nome): $(grep -o 'câmera pelo app, .*' "$OUT/registro.txt" | tail -n 1)"
+  elif [ "$camera_do_emulador" = 1 ]; then
+    echo "::error::Falhou no emulador: câmera lida pelo app ($nome): $(grep -o 'câmera pelo app.*' "$OUT/registro.txt" | tail -n 1)"
+    falhas=$((falhas + 1))
+  else
+    echo "::notice::Câmera lida pelo app ($nome) sem resultado, e o emulador não mostrou câmera antes: $(grep -o 'câmera pelo app.*' "$OUT/registro.txt" | tail -n 1)"
+  fi
+  sleep 2
+  foto "$n-camera-pelo-app-$caminho"
+  n=$((n + 1))
+done
 
 adb logcat -d > "$OUT/registro-completo.txt" 2>/dev/null || true
 registro

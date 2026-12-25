@@ -664,7 +664,7 @@ function finishRound() {
 }
 function quitToStart() {
   st.paused = false; st.placing = null; delete stage.dataset.placing; closeSettings(true);
-  if (camStream) { stopCamera(); return; }   // desligar a câmera já leva ao início
+  if (camOn()) { stopCamera(); return; }   // desligar a câmera já leva ao início
   st.mode = 'none'; st.phase = 'attract'; st.balls = []; teeSpawn(0.3); st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1; phaseChanged();
 }
 
@@ -827,7 +827,7 @@ function gpuName() {   // quem desenha a tela: diz se a TV está usando a placa 
 function openDiag() {   // tela para fotografar: o que a TV, o Android e o jogo enxergam da câmera
   const lines = [], native = appCall('diagnostico'), track = camStream && camStream.getVideoTracks()[0], set = track && track.getSettings ? track.getSettings() : null;
   if (typeof native === 'string' && native) lines.push(native.trim());
-  lines.push('Jogo: ' + (camStream ? `câmera ligada${set && set.width ? ` (${set.width}×${set.height})` : ''}` : camError ? `erro ${camError}; câmeras vistas pela página: ${camCount < 0 ? '?' : camCount}` : 'câmera ainda não pedida'));
+  lines.push('Jogo: ' + (camNative ? 'câmera ligada, lida pelo app' : camStream ? `câmera ligada${set && set.width ? ` (${set.width}×${set.height})` : ''}` : camError ? `erro ${camError}; câmeras vistas pela página: ${camCount < 0 ? '?' : camCount}` : 'câmera ainda não pedida'));
   lines.push(`Tela: ${innerWidth}×${innerHeight} @${window.devicePixelRatio || 1}; qualidade ${st.q}; ${Math.round(1 / Math.max(frameTime, 0.001))} quadros/s`);
   lines.push('Desenho: ' + gpuName());
   const text = lines.join('\n');
@@ -850,6 +850,9 @@ window.maoQuenteBack = goBack;
 /* ---------- câmera ---------- */
 let camStream = null, camPoll = false, camSeen = 0, lastVT = -1, tCam = 0, lastMedia = -1, lastWall = -1, frameNo = 0;
 let camStarting = false, camError = '', camCount = -1;   // a última falha fica guardada para o diagnóstico
+let camNative = false, natSeq = 0, natRGBA = null, natCount = 0, natLogAt = 0, natTried = false;   // câmera lida pelo app de TV, quando o WebView não enxerga a do Android
+const camOn = () => !!camStream || camNative;
+const NOTE0 = $('start-note').textContent;
 function startNote(text, warn) { const n = $('start-note'); n.textContent = text; n.classList.toggle('warn', !!warn); }
 function camFail(name) {
   setTimeout(() => { st.askedCam = 0; try { sessionStorage.removeItem(ASK); } catch (e) { /* sem armazenamento */ } }, 2500);   // se a página recarregar antes disso, a permissão acabou de ser dada
@@ -858,8 +861,11 @@ function camFail(name) {
   camError = name || 'desconhecido'; camCount = -1;
   if (missing) appCall('anotarSemCamera');   // o WebView guarda a lista de câmeras: a próxima tentativa reabre o jogo para ele procurar de novo
   const tail = TV ? ' Dá para jogar com o controle remoto.' : ' Dá para jogar com mouse ou toque.';
-  const text = missing ? (TV ? 'A TV não mostrou nenhuma câmera ao jogo. Confira se ela está conectada e com a tampa aberta.' : 'Não encontrei uma câmera neste aparelho.')
+  const text = missing ? (natTried ? 'A TV tem câmera, mas ela não entregou imagem ao jogo. Tente "Ligar a câmera" de novo; se continuar assim, abra o Diagnóstico da câmera.'
+      : APP ? 'A TV não entregou nenhuma câmera ao jogo. Tente "Ligar a câmera" de novo; se a câmera for USB, confira o cabo e a tampa.'
+      : TV ? 'A TV não mostrou nenhuma câmera ao jogo. Confira se ela está conectada e com a tampa aberta.' : 'Não encontrei uma câmera neste aparelho.')
     : name === 'NotReadableError' ? 'A câmera está em uso por outro programa. Feche-o e tente de novo.'
+    : name === 'semImagem' ? 'A câmera parou de mandar imagem. Tente "Ligar a câmera" de novo.'
     : TV ? 'A TV não liberou a câmera para o jogo. Confira a permissão de câmera do app nas configurações da TV.'
     : 'A câmera não está disponível aqui. Ela pede permissão no navegador e não funciona nos aplicativos do Claude para celular: abra o jogo no navegador do computador.';
   startNote(text + tail, true);
@@ -884,7 +890,7 @@ function askApp() {   // no app, a TV pergunta pela câmera antes de a página p
   });
 }
 async function startCamera() {
-  if (camStarting || camStream) return;
+  if (camStarting || camOn()) return;
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return camFail('semSuporte');
   camStarting = true;
   try {
@@ -896,26 +902,65 @@ async function openCamera() {
   st.askedCam = Date.now();
   try { sessionStorage.setItem(ASK, String(st.askedCam)); } catch (e) { /* sem armazenamento */ }
   let stream;
+  if (appCall('preferirCameraNativa') === true && (await openNative())) return;   // só no teste automático do app
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 360 } }, audio: false }); }
-  catch (err) { return camFail(err && err.name); }
-  st.askedCam = 0; camError = '';
-  try { sessionStorage.removeItem(ASK); } catch (e) { /* sem armazenamento */ }
+  catch (err) {
+    const name = err && err.name;
+    // Em algumas TVs o Android tem a câmera e o WebView não a enxerga: aí o app lê a câmera e entrega os quadros à página.
+    if ((name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'NotReadableError') && (await openNative())) return;
+    return camFail(name);
+  }
+  if (st.phase !== 'attract' || st.mode !== 'none') { stream.getTracks().forEach((t) => t.stop()); camSettled(); return; }   // enquanto a câmera não vinha, a pessoa começou a jogar de outro jeito
   camStream = stream; video.srcObject = stream;
   stream.getVideoTracks().forEach((t) => t.addEventListener('ended', stopCamera));
   if (IN_APP) { const info = stream.getVideoTracks()[0]; appLog('câmera ligada: ' + (info ? info.label + ' ' + JSON.stringify(info.getSettings()) : 'sem trilha')); }
   try { await video.play(); } catch (e) { /* o quadro chega assim mesmo */ }
-  S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; tCam = 0; camSeen = performance.now() / 1000;
-  beginWarmup('cam');
-  if (TV && !st.settings.tee) startPlacing('warmup');   // primeira vez na TV: antes de tudo, a pessoa põe a bola ao alcance da mão
+  cameraStarted();
   if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
     camPoll = false;
     const cb = (now, meta) => { if (!camStream || camPoll) return; cameraFrame(now / 1000, meta && typeof meta.mediaTime === 'number' ? meta.mediaTime : -1); video.requestVideoFrameCallback(cb); };
     video.requestVideoFrameCallback(cb);
   } else camPoll = true;
 }
+function camSettled() {   // o pedido de câmera terminou bem: some o aviso de espera e a marca de "pergunta em aberto"
+  st.askedCam = 0; camError = ''; natTried = false; startNote(NOTE0, false);
+  try { sessionStorage.removeItem(ASK); } catch (e) { /* sem armazenamento */ }
+}
+function cameraStarted() {   // a câmera está entregando imagem, venha ela do navegador ou do app
+  camSettled();
+  S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; tCam = 0; camSeen = performance.now() / 1000;
+  beginWarmup('cam');
+  if (TV && !st.settings.tee) startPlacing('warmup');   // primeira vez na TV: antes de tudo, a pessoa põe a bola ao alcance da mão
+}
+async function openNative() {   // o app abre a câmera pelo Android e a página busca dele uma imagem pequena a cada quadro
+  if (!APP || typeof APP.cameraNativaLigar !== 'function' || typeof APP.quadro !== 'function') return false;
+  if (appCall('preferirCameraNativa') !== true && !(appCall('camerasDoAndroid') > 0)) return false;
+  let asked = false;
+  try { asked = APP.cameraNativaLigar() === true; } catch (e) { asked = false; }
+  if (!asked) { appLog('câmera pelo app: não deu para pedir'); return false; }
+  natTried = true;
+  startNote('Ligando a câmera da TV. Se ela for retrátil, leva alguns segundos para subir.', false);
+  const t0 = performance.now(); let got = false;
+  while (performance.now() - t0 < 16000) {   // o app tenta a câmera de um jeito e, se não vier imagem em 6 s, de outro
+    await new Promise((r) => setTimeout(r, 150));
+    let raw = '';
+    try { raw = APP.quadro(0, GW, GH); } catch (e) { raw = ''; }
+    if (raw) { got = true; break; }
+    const state = appCall('cameraNativaEstado');
+    if (typeof state === 'string' && state.indexOf('erro') === 0) break;
+  }
+  appLog('câmera pelo app: ' + appCall('cameraNativaEstado'));
+  if (!got) { appCall('cameraNativaDesligar'); return false; }
+  if (st.phase !== 'attract' || st.mode !== 'none') { appCall('cameraNativaDesligar'); camSettled(); return true; }   // a pessoa já começou a jogar de outro jeito
+  camNative = true; natSeq = 0; natCount = 0; natLogAt = performance.now() / 1000 + 3;
+  appLog('câmera ligada pelo app');
+  cameraStarted();
+  return true;
+}
 function stopCamera() {
   if (camStream) camStream.getTracks().forEach((t) => t.stop());
-  camStream = null; camPoll = false; video.srcObject = null;
+  if (camNative) appCall('cameraNativaDesligar');
+  camStream = null; camNative = false; camPoll = false; video.srcObject = null;
   if (st.mode === 'cam') {
     st.mode = 'none'; st.phase = 'attract'; st.paused = false; st.placing = null; delete stage.dataset.placing;
     st.balls = []; st.tee.at = st.clock + 0.3; st.tee.ready = false; st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1;
@@ -926,16 +971,34 @@ function teeCell() { const c = st.cam; return { x: c.bx / W * GW, y: c.by / H * 
 function cameraFrame(wall, media) {
   if (document.hidden || !W || !camStream) return;
   const vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return;
+  const A = W / H; let sw, sh, sx, sy;
+  if (vw / vh > A) { sh = vh; sw = vh * A; sx = (vw - sw) / 2; sy = 0; } else { sw = vw; sh = vw / A; sx = 0; sy = (vh - sh) / 2; }
+  ctxProc.setTransform(-1, 0, 0, 1, GW, 0);   // espelhado, como num espelho
+  ctxProc.drawImage(video, sx, sy, sw, sh, 0, 0, GW, GH);
+  frameIn(ctxProc.getImageData(0, 0, GW, GH).data, wall, media);
+}
+function nativeFrame(wall) {   // quadro da câmera lida pelo app: tons de cinza, já espelhado e no tamanho da grade
+  if (document.hidden || !W || !camNative) return;
+  let raw = '';
+  try { raw = APP.quadro(natSeq, GW, GH); } catch (e) { raw = ''; }
+  if (!raw) return;
+  const parts = raw.split(','), n = GW * GH;
+  if (parts.length < 5 || +parts[1] !== GW || +parts[2] !== GH) return;
+  let bin; try { bin = atob(parts[4]); } catch (e) { return; }
+  if (bin.length < n) return;
+  natSeq = +parts[0]; natCount++;
+  if (natLogAt && wall > natLogAt) { natLogAt = 0; appLog(`câmera pelo app, ${natCount} quadros em 3 s: ${appCall('cameraNativaEstado')}`); }
+  if (!natRGBA || natRGBA.length !== n * 4) natRGBA = new Uint8ClampedArray(n * 4);
+  for (let i = 0, o = 0; i < n; i++, o += 4) { const v = bin.charCodeAt(i); natRGBA[o] = v; natRGBA[o + 1] = v; natRGBA[o + 2] = v; natRGBA[o + 3] = 255; }
+  frameIn(natRGBA, wall, +parts[3] / 1000);
+}
+function frameIn(rgba, wall, media) {   // um quadro novo da câmera, já na grade do jogo
   camSeen = wall;
   // relógio das amostras: o tempo do quadro quando ele é coerente com o relógio da página, senão o da página
   let dt = lastWall < 0 ? 0 : wall - lastWall;
   if (media >= 0 && lastMedia >= 0) { const dm = media - lastMedia; if (dm > 0.001 && dm < 0.5 && (dt < 0.004 || (dm > dt * 0.4 && dm < dt * 2.5))) dt = dm; }
   lastWall = wall; lastMedia = media; tCam += clamp(dt, 0, 0.5);
-  const A = W / H; let sw, sh, sx, sy;
-  if (vw / vh > A) { sh = vh; sw = vh * A; sx = (vw - sw) / 2; sy = 0; } else { sw = vw; sh = vw / A; sx = 0; sy = (vh - sh) / 2; }
-  ctxProc.setTransform(-1, 0, 0, 1, GW, 0);   // espelhado, como num espelho
-  ctxProc.drawImage(video, sx, sy, sw, sh, 0, 0, GW, GH);
-  sensorIngest(S, ctxProc.getImageData(0, 0, GW, GH).data, SENS[st.settings.sens - 1]);
+  sensorIngest(S, rgba, SENS[st.settings.sens - 1]);
   if ((frameNo++ & 7) === 0) sensorLevels(S);
   if (st.q < 2 || (frameNo & 1)) dotsDirty = true;
   if (st.tee.ready && st.mode === 'cam' && !st.paused && !st.placing) {
@@ -1424,9 +1487,9 @@ document.addEventListener('keydown', (e) => {
     if (st.mode === 'ptr') keyThrow(); else if (st.mode === 'cam') openPause();
   }
 });
-window.addEventListener('pagehide', () => { if (camStream) camStream.getTracks().forEach((t) => t.stop()); });
+window.addEventListener('pagehide', () => { if (camStream) camStream.getTracks().forEach((t) => t.stop()); if (camNative) appCall('cameraNativaDesligar'); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (IN_APP && camStream) stopCamera(); }   // o app saiu da frente: a câmera desliga
+  if (document.hidden) { if (IN_APP && camOn()) stopCamera(); }   // o app saiu da frente: a câmera desliga
   else { camSeen = performance.now() / 1000; lastWall = -1; }          // de volta à aba: o relógio dos quadros recomeça
 });
 const fullBtn = $('btn-full');   // tela cheia: só por clique, e o navegador pode recusar
@@ -1445,6 +1508,10 @@ function loop(now) {
   if (!document.hidden) {
     if (camStream && !camPoll && now / 1000 - camSeen > 1.2 && video.readyState >= 2) camPoll = true;
     if (camPoll && camStream && video.currentTime !== lastVT) { lastVT = video.currentTime; cameraFrame(now / 1000, video.currentTime); }
+    if (camNative) {
+      nativeFrame(now / 1000);
+      if (now / 1000 - camSeen > 5) { stopCamera(); camFail('semImagem'); }   // a câmera do app parou de mandar quadros
+    }
     update(dt); render();
     if (dt > 0) frameTime += (dt - frameTime) * 0.05;
     if (now > checkAt) {   // três medições lentas seguidas (abaixo de uns 33 quadros por segundo) baixam um degrau de qualidade
