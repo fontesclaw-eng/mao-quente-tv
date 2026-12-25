@@ -573,7 +573,7 @@ function showStreak() {
   const hot = st.streak >= 3, box = $('streak'), dots = box.querySelectorAll('i');
   dots.forEach((el, i) => el.classList.toggle('on', i < st.streak));
   box.classList.toggle('hot', hot);
-  $('streak-text').textContent = hot ? 'Mão quente: pontos em dobro' : st.streak === 1 ? '1 cesta seguida' : st.streak === 2 ? '2 seguidas' : 'Sequência: 0';
+  $('streak-text').textContent = hot ? (TV ? 'Mão quente ×2' : 'Mão quente: pontos em dobro') : st.streak === 1 ? '1 cesta seguida' : st.streak === 2 ? '2 seguidas' : 'Sequência: 0';   // na TV a cesta fica logo ao lado: texto curto
 }
 function showSpot() { const s = SPOTS[st.spot]; $('spot-name').textContent = s.name; $('spot-meta').textContent = `${s.far} da cesta · vale ${s.pts}`; }
 function showForce(m, spot) {
