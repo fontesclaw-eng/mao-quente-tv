@@ -144,7 +144,7 @@ button,input{font:inherit;color:inherit}
   @media (max-height:620px){.steps{display:none}}
   @media (max-width:720px){.panel,.stage.lefty .panel{left:12px;right:12px;top:auto;bottom:12px;transform:none;width:auto;max-height:70%;gap:11px;padding:14px 18px 14px}
     .mark-title{font-size:42px}.mark-title br{display:none}.lead{font-size:17px}.steps{display:none}.final{font-size:64px}}
-  .tv .panel{left:5vw;width:34vw}
+  .tv .panel{left:5vw;width:34vw;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(13,15,36,.94)}   /* sem desfoque atrás do painel: ele pesa na placa de vídeo das TVs */
   .tv .stage.lefty .panel{left:auto;right:5vw}
   .tv .panel.failed .lead{display:none}   /* com o aviso de câmera e o botão de diagnóstico, a frase de abertura cede o lugar */
   .panel.wide{width:min(900px,calc(100% - 32px))}
@@ -827,8 +827,8 @@ function gpuName() {   // quem desenha a tela: diz se a TV está usando a placa 
 function openDiag() {   // tela para fotografar: o que a TV, o Android e o jogo enxergam da câmera
   const lines = [], native = appCall('diagnostico'), track = camStream && camStream.getVideoTracks()[0], set = track && track.getSettings ? track.getSettings() : null;
   if (typeof native === 'string' && native) lines.push(native.trim());
-  lines.push('Jogo: ' + (camNative ? 'câmera ligada, lida pelo app' : camStream ? `câmera ligada${set && set.width ? ` (${set.width}×${set.height})` : ''}` : camError ? `erro ${camError}; câmeras vistas pela página: ${camCount < 0 ? '?' : camCount}` : 'câmera ainda não pedida'));
-  lines.push(`Tela: ${innerWidth}×${innerHeight} @${window.devicePixelRatio || 1}; qualidade ${st.q}; ${Math.round(1 / Math.max(frameTime, 0.001))} quadros/s`);
+  lines.push('Jogo: ' + (camNative ? `câmera ligada, lida pelo app; a página recebe ${Math.round(nat.rate)} quadros/s, ${dec(nat.cost)} ms por consulta` : camStream ? `câmera ligada${set && set.width ? ` (${set.width}×${set.height})` : ''}` : camError ? `erro ${camError}; câmeras vistas pela página: ${camCount < 0 ? '?' : camCount}` : 'câmera ainda não pedida'));
+  lines.push(`Tela: ${innerWidth}×${innerHeight} @${window.devicePixelRatio || 1}; qualidade ${st.q}; ${Math.round(1 / Math.max(realFrame, 0.001))} quadros/s`);
   lines.push('Desenho: ' + gpuName());
   const text = lines.join('\n');
   $('diag-text').textContent = text;
@@ -850,7 +850,9 @@ window.maoQuenteBack = goBack;
 /* ---------- câmera ---------- */
 let camStream = null, camPoll = false, camSeen = 0, lastVT = -1, tCam = 0, lastMedia = -1, lastWall = -1, frameNo = 0;
 let camStarting = false, camError = '', camCount = -1;   // a última falha fica guardada para o diagnóstico
-let camNative = false, natSeq = 0, natRGBA = null, natCount = 0, natLogAt = 0, natTried = false;   // câmera lida pelo app de TV, quando o WebView não enxerga a do Android
+let camNative = false, natSeq = 0, natRGBA = null, natTried = false;   // câmera lida pelo app de TV, quando o WebView não enxerga a do Android
+const dec = (v) => v.toFixed(1).replace('.', ',');
+const nat = { t0: 0, frames: 0, polls: 0, ms: 0, rate: 0, cost: 0, win: 0 };   // de 2 em 2 s: quantos quadros a página recebeu do app e quanto custou cada consulta
 const camOn = () => !!camStream || camNative;
 const NOTE0 = $('start-note').textContent;
 function startNote(text, warn) { const n = $('start-note'); n.textContent = text; n.classList.toggle('warn', !!warn); }
@@ -952,7 +954,8 @@ async function openNative() {   // o app abre a câmera pelo Android e a página
   appLog('câmera pelo app: ' + appCall('cameraNativaEstado'));
   if (!got) { appCall('cameraNativaDesligar'); return false; }
   if (st.phase !== 'attract' || st.mode !== 'none') { appCall('cameraNativaDesligar'); camSettled(); return true; }   // a pessoa já começou a jogar de outro jeito
-  camNative = true; natSeq = 0; natCount = 0; natLogAt = performance.now() / 1000 + 3;
+  camNative = true; natSeq = 0;
+  nat.t0 = performance.now() / 1000; nat.frames = nat.polls = nat.ms = nat.rate = nat.cost = nat.win = 0;
   appLog('câmera ligada pelo app');
   cameraStarted();
   return true;
@@ -979,18 +982,25 @@ function cameraFrame(wall, media) {
 }
 function nativeFrame(wall) {   // quadro da câmera lida pelo app: tons de cinza, já espelhado e no tamanho da grade
   if (document.hidden || !W || !camNative) return;
-  let raw = '';
+  let raw = ''; const asked = performance.now();
   try { raw = APP.quadro(natSeq, GW, GH); } catch (e) { raw = ''; }
-  if (!raw) return;
-  const parts = raw.split(','), n = GW * GH;
-  if (parts.length < 5 || +parts[1] !== GW || +parts[2] !== GH) return;
-  let bin; try { bin = atob(parts[4]); } catch (e) { return; }
-  if (bin.length < n) return;
-  natSeq = +parts[0]; natCount++;
-  if (natLogAt && wall > natLogAt) { natLogAt = 0; appLog(`câmera pelo app, ${natCount} quadros em 3 s: ${appCall('cameraNativaEstado')}`); }
-  if (!natRGBA || natRGBA.length !== n * 4) natRGBA = new Uint8ClampedArray(n * 4);
-  for (let i = 0, o = 0; i < n; i++, o += 4) { const v = bin.charCodeAt(i); natRGBA[o] = v; natRGBA[o + 1] = v; natRGBA[o + 2] = v; natRGBA[o + 3] = 255; }
-  frameIn(natRGBA, wall, +parts[3] / 1000);
+  nat.ms += performance.now() - asked; nat.polls++;
+  const parts = raw ? raw.split(',') : [], n = GW * GH;
+  if (parts.length >= 5 && +parts[1] === GW && +parts[2] === GH) {
+    let bin = ''; try { bin = atob(parts[4]); } catch (e) { bin = ''; }
+    if (bin.length >= n) {
+      natSeq = +parts[0]; nat.frames++;
+      if (!natRGBA || natRGBA.length !== n * 4) natRGBA = new Uint8ClampedArray(n * 4);
+      for (let i = 0, o = 0; i < n; i++, o += 4) { const v = bin.charCodeAt(i); natRGBA[o] = v; natRGBA[o + 1] = v; natRGBA[o + 2] = v; natRGBA[o + 3] = 255; }
+      frameIn(natRGBA, wall, +parts[3] / 1000);
+    }
+  }
+  const span = wall - nat.t0;
+  if (span >= 2) {
+    nat.rate = nat.frames / span; nat.cost = nat.ms / nat.polls; nat.win++;
+    if (nat.win === 1 || nat.win === 3) appLog(`câmera pelo app em ${dec(span)} s: ${nat.frames} quadros, ${nat.polls} consultas de ${dec(nat.cost)} ms; ${appCall('cameraNativaEstado')}`);
+    nat.t0 = wall; nat.frames = 0; nat.polls = 0; nat.ms = 0;
+  }
 }
 function frameIn(rgba, wall, media) {   // um quadro novo da câmera, já na grade do jogo
   camSeen = wall;
@@ -1502,9 +1512,9 @@ fullBtn.addEventListener('click', () => {
 });
 document.addEventListener('fullscreenchange', () => { fullBtn.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; });
 
-let last = 0, frameTime = 1 / 60, slowRuns = 0, checkAt = 6000;
+let last = 0, frameTime = 1 / 60, realFrame = 1 / 60, slowRuns = 0, checkAt = 6000;
 function loop(now) {
-  const dt = last ? clamp((now - last) / 1000, 0, 0.05) : 0; last = now;
+  const gap = last ? (now - last) / 1000 : 0, dt = clamp(gap, 0, 0.05); last = now;
   if (!document.hidden) {
     if (camStream && !camPoll && now / 1000 - camSeen > 1.2 && video.readyState >= 2) camPoll = true;
     if (camPoll && camStream && video.currentTime !== lastVT) { lastVT = video.currentTime; cameraFrame(now / 1000, video.currentTime); }
@@ -1513,7 +1523,7 @@ function loop(now) {
       if (now / 1000 - camSeen > 5) { stopCamera(); camFail('semImagem'); }   // a câmera do app parou de mandar quadros
     }
     update(dt); render();
-    if (dt > 0) frameTime += (dt - frameTime) * 0.05;
+    if (dt > 0) { frameTime += (dt - frameTime) * 0.05; realFrame += (Math.min(gap, 1) - realFrame) * 0.05; }   // o segundo é o ritmo de verdade, para o diagnóstico
     if (now > checkAt) {   // três medições lentas seguidas (abaixo de uns 33 quadros por segundo) baixam um degrau de qualidade
       checkAt = now + 2000; slowRuns = frameTime > 0.03 ? slowRuns + 1 : 0;
       if (slowRuns >= 3 && st.q < DPR_CAP.length - 1) { st.q++; slowRuns = 0; frameTime = 1 / 60; resize(); appLog('qualidade ' + st.q); }

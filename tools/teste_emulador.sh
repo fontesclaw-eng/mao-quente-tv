@@ -107,28 +107,31 @@ foto 9-depois-de-reabrir
 
 # Câmera lida pelo app, para as TVs em que a página não enxerga a câmera do Android. O teste força esse caminho
 # três vezes: só pela Camera2, só pela API antiga e com a Camera2 "muda", para o app trocar sozinho para a antiga.
-# Em cada uma, o jogo tem de receber quadros durante 3 s. Com câmera no emulador, uma falha aqui reprova o teste.
+# Em cada uma, a página tem de receber quadros do app (ela anota quantos, em janelas de 2 s). Com câmera no emulador,
+# uma falha aqui reprova o teste.
 n=10
 for caminho in 2 1 3; do
   case "$caminho" in
-    2) nome="Camera2"; trecho="quadros em 3 s: ligada (Camera2" ;;
-    1) nome="API antiga"; trecho="quadros em 3 s: ligada (API antiga" ;;
-    *) nome="troca da Camera2 para a API antiga"; trecho="quadros em 3 s: ligada (API antiga.*a Camera2 falhou: sem imagem" ;;
+    2) nome="Camera2"; trecho="pelo app em .* s: [1-9][0-9]* quadros.*; ligada (Camera2" ;;
+    1) nome="API antiga"; trecho="pelo app em .* s: [1-9][0-9]* quadros.*; ligada (API antiga" ;;
+    *) nome="troca da Camera2 para a API antiga"; trecho="pelo app em .* s: [1-9][0-9]* quadros.*; ligada (API antiga.*a Camera2 falhou: sem imagem" ;;
   esac
   adb shell am force-stop "$APP"
   prontos=$(conta "pronto, tela")
   quadros=$(conta "$trecho")
   adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa "$caminho" > /dev/null
   if espera 40 "pronto, tela" "$prontos" && espera 40 "$trecho" "$quadros"; then
-    echo "OK: câmera lida pelo app ($nome): $(grep -o 'câmera pelo app, .*' "$OUT/registro.txt" | tail -n 1)"
+    echo "OK: câmera lida pelo app ($nome): $(grep -o 'câmera pelo app em .*' "$OUT/registro.txt" | tail -n 1)"
   elif [ "$camera_do_emulador" = 1 ]; then
     echo "::error::Falhou no emulador: câmera lida pelo app ($nome): $(grep -o 'câmera pelo app.*' "$OUT/registro.txt" | tail -n 1)"
     falhas=$((falhas + 1))
   else
     echo "::notice::Câmera lida pelo app ($nome) sem resultado, e o emulador não mostrou câmera antes: $(grep -o 'câmera pelo app.*' "$OUT/registro.txt" | tail -n 1)"
   fi
-  sleep 2
+  sleep 5                                # dá tempo de a terceira janela de 2 s entrar no registro
   foto "$n-camera-pelo-app-$caminho"
+  registro
+  grep -o 'câmera pelo app em .*' "$OUT/registro.txt" | tail -n 1 | sed 's/^/   depois: /'
   n=$((n + 1))
 done
 
