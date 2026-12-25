@@ -97,3 +97,33 @@ jobs:
           name: teste-no-emulador
           path: teste/
           if-no-files-found: ignore
+
+      # As mesmas fotos ficam visíveis na branch "teste-emulador" do repositório (só a execução mais recente).
+      - name: Mostrar as fotos do teste na branch teste-emulador
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls teste/*.png > /dev/null 2>&1 || { echo "Sem fotos do teste nesta execução."; exit 0; }
+          pasta="$(mktemp -d)"
+          cp teste/*.png teste/registro.txt "$pasta"/
+          cd "$pasta"
+          {
+            echo "# Teste no emulador de Android TV"
+            echo
+            echo "Fotos da tela e registro do teste automático da execução $GITHUB_RUN_NUMBER (commit ${GITHUB_SHA::7})."
+            echo
+            for foto in *.png; do
+              echo "## ${foto%.png}"
+              echo
+              echo "![${foto%.png}]($foto)"
+              echo
+            done
+          } > README.md
+          git init -q -b teste-emulador
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Teste no emulador, execução $GITHUB_RUN_NUMBER"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" teste-emulador

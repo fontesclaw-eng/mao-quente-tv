@@ -64,11 +64,12 @@ na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é
 | `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
 | `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
 | `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
-| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle e guarda fotos da tela. |
+| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera e guarda fotos da tela. |
 | `.github/workflows/apk.yml` | A receita que o GitHub segue para compilar, publicar e testar. |
 
-O resultado do teste no emulador (fotos e registro) fica em **Actions > a execução > Artifacts > teste-no-emulador**.
-Se quiser economizar minutos do GitHub, apague do `apk.yml` os três passos finais, do "Liberar a virtualização" em diante.
+As fotos e o registro do teste mais recente ficam na branch [`teste-emulador`](../../tree/teste-emulador) do repositório
+(e também em **Actions > a execução > Artifacts > teste-no-emulador**).
+Para desligar o teste, apague do `apk.yml` os passos finais, do "Liberar a virtualização" em diante.
 
 ## Compilar no computador (opcional)
 
