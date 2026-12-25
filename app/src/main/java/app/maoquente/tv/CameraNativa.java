@@ -43,7 +43,7 @@ final class CameraNativa {
 
     private static final String TAG = "MaoQuente";
     private static final int AMOSTRAS = 3;                  // cada ponto da grade é a média de 3 x 3 pontos da imagem
-    private static final long ESPERA_DA_IMAGEM = 6000;      // sem imagem da Camera2 depois disso, vale a reserva
+    private static final long ESPERA_DA_IMAGEM = 8000;      // sem imagem da Camera2 depois disso, vale a reserva (uma câmera retrátil leva alguns segundos para subir)
     private static final long FOLGA_ENTRE_CAMINHOS = 700;   // tempo para o sistema soltar a câmera antes de reabri-la
 
     /** Para a tela de diagnóstico e para a página saber como foi. Começa com "erro" quando nenhum caminho deu certo. */

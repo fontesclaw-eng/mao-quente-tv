@@ -861,7 +861,7 @@ function camFail(name) {
   appLog('câmera recusada: ' + name);
   const missing = name === 'NotFoundError' || name === 'OverconstrainedError';
   camError = name || 'desconhecido'; camCount = -1;
-  if (missing) appCall('anotarSemCamera');   // o WebView guarda a lista de câmeras: a próxima tentativa reabre o jogo para ele procurar de novo
+  if (missing && !natTried) appCall('anotarSemCamera');   // o WebView guarda a lista de câmeras: a próxima tentativa reabre o jogo para ele procurar de novo (se o Android tem a câmera, reabrir não muda nada)
   const tail = TV ? ' Dá para jogar com o controle remoto.' : ' Dá para jogar com mouse ou toque.';
   const text = missing ? (natTried ? 'A TV tem câmera, mas ela não entregou imagem ao jogo. Tente "Ligar a câmera" de novo; se continuar assim, abra o Diagnóstico da câmera.'
       : APP ? 'A TV não entregou nenhuma câmera ao jogo. Tente "Ligar a câmera" de novo; se a câmera for USB, confira o cabo e a tampa.'
@@ -943,7 +943,7 @@ async function openNative() {   // o app abre a câmera pelo Android e a página
   natTried = true;
   startNote('Ligando a câmera da TV. Se ela for retrátil, leva alguns segundos para subir.', false);
   const t0 = performance.now(); let got = false;
-  while (performance.now() - t0 < 16000) {   // o app tenta a câmera de um jeito e, se não vier imagem em 6 s, de outro
+  while (performance.now() - t0 < 20000) {   // o app tenta a câmera de um jeito e, se não vier imagem em 8 s, de outro
     await new Promise((r) => setTimeout(r, 150));
     let raw = '';
     try { raw = APP.quadro(0, GW, GH); } catch (e) { raw = ''; }
