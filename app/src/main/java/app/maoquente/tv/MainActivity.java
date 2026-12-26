@@ -86,6 +86,7 @@ public class MainActivity extends Activity {
     private volatile boolean ligarAoAbrir;
     private boolean tentouPlanoB;
     private boolean cobriram;                   // outra janela passou por cima do jogo (onPause) e ele ainda não voltou
+    private boolean recomecando;                // a página caiu e esta tela está sendo desfeita para o jogo recomeçar
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
@@ -266,6 +267,7 @@ public class MainActivity extends Activity {
             Historico.anotar("o processo da página do jogo caiu (" + (detail != null && detail.didCrash() ? "travou" : "a TV o encerrou, em geral por falta de memória")
                     + "); o jogo " + (quedas < 3 ? "recomeça" : "fecha"));
             boolean comCamera = cameraNativa != null && cameraNativa.ligada();
+            recomecando = true;
             soltarPagina();               // a página que caiu não serve para mais nada: sai da tela e é desfeita aqui mesmo
             if (quedas < 3) {
                 voltarComCamera = comCamera;
@@ -520,17 +522,20 @@ public class MainActivity extends Activity {
     protected void onPause() {
         // Outra janela passou por cima, mas o jogo continua na tela: a página segue rodando e a câmera segue ligada.
         // Se ele sair da tela de vez, o onStop vem logo em seguida e desliga tudo.
-        cobriram = true;
-        Historico.anotar(isFinishing() ? "o jogo está fechando"
-                : "outra janela passou por cima do jogo" + (cameraNativa != null && cameraNativa.ligada() ? "; a câmera segue ligada" : ""));
+        if (!recomecando) {
+            cobriram = true;
+            Historico.anotar(isFinishing() ? "o jogo está fechando"
+                    : "outra janela passou por cima do jogo" + (cameraNativa != null && cameraNativa.ligada() ? "; a câmera segue ligada" : ""));
+        }
         super.onPause();
     }
 
     @Override
     protected void onStop() {
-        Historico.anotar("o jogo saiu da tela");
+        if (!recomecando) Historico.anotar("o jogo saiu da tela");
         if (web != null) web.onPause();   // a página percebe que saiu da frente e desliga a câmera dela
-        if (cameraNativa != null) cameraNativa.desligar("o jogo saiu da tela");   // a câmera lida pelo app não fica ligada com o jogo fora da tela
+        // a câmera lida pelo app não fica ligada com o jogo fora da tela
+        if (cameraNativa != null) cameraNativa.desligar(recomecando ? "a página do jogo caiu" : "o jogo saiu da tela");
         super.onStop();
     }
 

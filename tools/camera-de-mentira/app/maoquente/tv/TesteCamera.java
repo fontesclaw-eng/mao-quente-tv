@@ -257,6 +257,23 @@ public final class TesteCamera {
         Historico.anotar("com\nquebra\rde linha e " + new String(new char[300]).replace('\0', 'x'));
         confere(!Historico.texto(1).contains("\r") && Historico.texto(1).length() < 200, "linha longa e com quebras é aparada");
 
+        System.out.println("30. Histórico: o app fecha e abre de novo, e as linhas voltam do arquivo sem linha em branco no meio");
+        try {
+            Historico.anotar("antes de fechar");
+            java.lang.reflect.Field guardado = Historico.class.getDeclaredField("guardado"), linhas = Historico.class.getDeclaredField("linhas");
+            guardado.setAccessible(true); linhas.setAccessible(true);
+            for (int vez = 0; vez < 3; vez++) {   // três fechamentos seguidos: o que foi lido é gravado e lido de novo
+                guardado.set(null, null); ((java.util.List<?>) linhas.get(null)).clear();
+                Historico.abrir(contexto); Historico.anotar("app aberto de novo, vez " + vez);
+            }
+            String[] l = Historico.texto(6).split("\n", -1); boolean limpo = l.length == 6;
+            for (String linha : l) if (linha.trim().isEmpty() || !linha.equals(linha.trim())) limpo = false;
+            confere(limpo && l[0].endsWith("vez 2") && l[1].endsWith("vez 1") && l[2].endsWith("vez 0") && l[3].endsWith("antes de fechar") && Historico.texto(500).split("\n", -1).length == 80,
+                    "as seis últimas linhas, nenhuma em branco: [" + String.join("] [", l) + "]");
+        } catch (ReflectiveOperationException e) {
+            confere(false, "não deu para simular o fechamento do app: " + e);
+        }
+
         System.out.println(falhas == 0 ? "\nTUDO CERTO: " + feitos + " conferências" : "\nFALHAS: " + falhas + " de " + feitos);
         if (falhas != 0) System.exit(1);
     }

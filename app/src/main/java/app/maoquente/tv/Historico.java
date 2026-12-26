@@ -41,6 +41,7 @@ final class Historico {
             String tudo = guardado.getString(CHAVE, "");
             if (tudo != null && !tudo.isEmpty()) {
                 for (String linha : tudo.split("\n")) {
+                    linha = linha.trim();   // o arquivo de preferências do Android pode devolver espaços a mais no fim do texto
                     if (!linha.isEmpty()) linhas.add(linha);
                 }
             }
@@ -92,8 +93,13 @@ final class Historico {
     private static void guardar() {
         if (guardado == null) return;
         try {
+            // Sem quebra de linha no fim: o Android grava as preferências em XML e, depois de um texto que termina em
+            // quebra de linha, acrescenta espaços de alinhamento que voltariam na leitura como uma linha em branco.
             StringBuilder s = new StringBuilder();
-            for (String linha : linhas) s.append(linha).append('\n');
+            for (String linha : linhas) {
+                if (s.length() > 0) s.append('\n');
+                s.append(linha);
+            }
             guardado.edit().putString(CHAVE, s.toString()).apply();
         } catch (Throwable e) {
             // sem lugar para guardar, o histórico vale só enquanto o app estiver aberto

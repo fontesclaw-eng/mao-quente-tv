@@ -8,7 +8,9 @@ public class Context {
     public Object getSystemService(String nome) { return CAMERA_SERVICE.equals(nome) ? gerente : null; }
     public SharedPreferences getSharedPreferences(String nome, int modo) {
         return new SharedPreferences() {
-            public String getString(String k, String d) { String v = guardado.get(nome + "/" + k); return v == null ? d : v; }
+            // Como no Android de verdade, que guarda as preferências em XML alinhado: um texto que termina em quebra de
+            // linha volta da leitura com espaços de alinhamento depois dela.
+            public String getString(String k, String d) { String v = guardado.get(nome + "/" + k); return v == null ? d : v.endsWith("\n") ? v + "    " : v; }
             public Editor edit() { return new Editor() { public Editor putString(String k, String v) { guardado.put(nome + "/" + k, v); return this; } public void apply() {} }; }
         };
     }
