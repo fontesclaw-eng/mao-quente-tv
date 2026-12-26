@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mão quente</title>
-<meta name="claude:search" content="Mão quente é um jogo de basquete controlado pela câmera: a página detecta o movimento da mão e arremessa a bola na cesta. O jogador passa a mão pela bola de baixo para cima, tem 60 segundos, recua do lance livre até os três pontos e dobra os pontos com três cestas seguidas. Visual escuro de ginásio, com a imagem da câmera em pontos e o movimento em cores de calor. Também se joga com mouse, toque, teclado ou controle remoto de TV: basquete arcade, arremesso por gesto, webcam, detecção de movimento.">
+<meta name="claude:search" content="Mão quente é um jogo de basquete controlado pela câmera: a página detecta o movimento da mão e arremessa a bola na cesta. O jogador passa a mão pela bola de baixo para cima, tem 60 segundos, recua do lance livre até os três pontos e dobra os pontos com três cestas seguidas. Tem também um modo de dois jogadores ao mesmo tempo, lado a lado, cada um com a sua bola e os dois na mesma cesta. Visual escuro de ginásio, com a imagem da câmera em pontos e o movimento em cores de calor. Também se joga com mouse, toque, teclado ou controle remoto de TV: basquete arcade, arremesso por gesto, webcam, detecção de movimento.">
 <link href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Sofia+Sans+Semi+Condensed:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -13,6 +13,7 @@
      O CSS evita recursos recentes (color-mix, gap em flex, inset) porque a mesma página roda no WebView de TVs Android. */
   --night:#0d0f24; --court:#1b1e47; --chalk:#f4efe6; --cold:#5a6bff; --heat:#ff5a1f; --ember:#ffc247;
   --soft:rgba(244,239,230,.66); --rule:rgba(244,239,230,.17); --veil:rgba(13,15,36,.9);
+  --p1:#ff5a1f; --p2:#35d7b5;   /* dois jogadores: a bola laranja é do 1, a verde-água é do 2 */
   --font-display:"Doto","Courier New",monospace;
   --font-body:"Sofia Sans Semi Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
   --edge-x:18px; --edge-y:14px;
@@ -94,13 +95,37 @@ button,input{font:inherit;color:inherit}
   .stage[data-placing] .score,.stage[data-placing] .clock,.stage[data-placing] .streak,.stage[data-placing] .spot{display:none}
   @media (max-width:1100px){.coach{bottom:132px;max-width:calc(100% - 32px)}}
   @media (max-width:720px){.streak{left:50%;top:15px;transform:translateX(-50%)}.streak span{display:none}.digits{font-size:54px}.clock .digits{font-size:44px}}
+  /* dois jogadores: um placar em cada canto de cima, a cesta no meio e o relógio embaixo, entre as duas bolas */
+  .side{top:var(--edge-y);display:grid;gap:8px;width:min(200px,40vw)}
+  .side.p1{left:var(--edge-x)}
+  .side.p2{right:var(--edge-x);text-align:right}
+  .side.p1 .label,.side.p1 .digits{color:var(--p1)}
+  .side.p2 .label,.side.p2 .digits{color:var(--p2)}
+  .side .run{display:flex;align-items:center;min-height:17px;font-size:15px;font-weight:600;line-height:1.1;color:var(--soft)}
+  .side .run i{flex:none;width:13px;height:13px;margin-right:7px;border-radius:50%;border:2px solid var(--soft)}
+  .side .run i.on{background:var(--ember);border-color:var(--ember)}
+  .side .run span{margin-left:4px}
+  .side.p2 .run{flex-direction:row-reverse}
+  .side.p2 .run i{margin:0 0 0 7px}
+  .side.p2 .run span{margin:0 4px 0 0}
+  .side .run.hot{color:var(--ember)}
+  .side .run.hot i{animation:pulso .7s ease-in-out infinite}
+  .side small{display:block;min-height:17px;font-size:15px;line-height:1.15;color:var(--soft)}
+  .stage[data-duo] .score,.stage[data-duo] .streak,.stage[data-duo] .spot{display:none}
+  .stage[data-duo] .clock{left:50%;right:auto;top:auto;bottom:calc(var(--edge-y) - 2px);transform:translateX(-50%);padding:10px 16px 11px;border-radius:8px;background:rgba(13,15,36,.78);text-align:center;white-space:nowrap}
+  /* os avisos sobem numa coluna estreita acima do relógio: é o vão entre as duas bolas */
+  .stage[data-duo] .coach{left:50%;right:auto;bottom:calc(var(--edge-y) + clamp(38px,8.5vh,74px)*.84 + 48px);transform:translateX(-50%);max-width:min(290px,calc(100% - 32px));text-align:center}
+  .stage[data-placing] .side{display:none}
+  @media (max-width:720px){.side{gap:6px}.side .run span{display:none}}
+  @media (max-aspect-ratio:1/1){.stage[data-duo] .coach{bottom:calc(31% + 68px)}}   /* tela em pé: as bolas ocupam a largura toda, e o aviso sobe para o vão entre elas e a cesta */
   .tv .coach{left:calc(var(--edge-x) + 276px);bottom:calc(var(--edge-y) - 2px);transform:none;max-width:260px;text-align:left}
   .tv .stage.lefty .coach{left:auto;right:calc(var(--edge-x) + 276px)}
   .tv .stage[data-placing] .coach{left:50%;right:auto;transform:translateX(-50%);max-width:420px;text-align:center}
+  .stage[data-duo][data-placing] .coach{bottom:calc(var(--edge-y) - 2px);max-width:min(520px,calc(100% - 32px))}   /* sem relógio na tela, o aviso de posição desce para a borda */
   </style>
   <div class="hud" id="hud" hidden>
     <div class="score"><span class="label">Pontos</span><output class="digits" id="pts" aria-live="polite">0</output></div>
-    <div class="clock" id="clock-box"><span class="label">Tempo</span><output class="digits" id="clock">60</output></div>
+    <div class="clock" id="clock-box"><span class="label" id="clock-label">Tempo</span><output class="digits" id="clock">60</output></div>
     <div class="streak" id="streak"><i></i><i></i><i></i><span id="streak-text">Sequência: 0</span></div>
     <div class="spot">
       <div><b id="spot-name">Lance livre</b><small id="spot-meta">4,2 m da cesta · vale 2</small></div>
@@ -109,6 +134,18 @@ button,input{font:inherit;color:inherit}
       <small id="keys-hint" hidden></small>
     </div>
     <p class="coach" id="coach" aria-live="polite"></p>
+    <div class="side p1" id="side1" hidden>
+      <span class="label">Jogador 1</span><output class="digits" id="pts1" aria-live="polite">0</output>
+      <div class="run" id="run1"><i></i><i></i><i></i><span></span></div>
+      <small id="force1"></small>
+      <div class="track" id="track1"><div class="zone" hidden></div><div class="mark" hidden></div></div>
+    </div>
+    <div class="side p2" id="side2" hidden>
+      <span class="label">Jogador 2</span><output class="digits" id="pts2" aria-live="polite">0</output>
+      <div class="run" id="run2"><i></i><i></i><i></i><span></span></div>
+      <small id="force2"></small>
+      <div class="track" id="track2"><div class="zone" hidden></div><div class="mark" hidden></div></div>
+    </div>
   </div>
 
   <style>
@@ -139,19 +176,36 @@ button,input{font:inherit;color:inherit}
   .stats{display:grid;border-top:1px solid var(--rule)}
   .stats div{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--rule)}
   .stats dt{color:var(--soft)}
-  .stats dd{margin:0 0 0 12px;font-weight:800;font-variant-numeric:tabular-nums}
+  .stats dd{margin:0 0 0 12px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
   @media (max-width:1040px){.panel{width:min(380px,42vw)}}
-  @media (max-height:620px){.steps{display:none}}
+  @media (max-height:680px){.steps{display:none}}
   @media (max-width:720px){.panel,.stage.lefty .panel{left:12px;right:12px;top:auto;bottom:12px;transform:none;width:auto;max-height:70%;gap:11px;padding:14px 18px 14px}
     .mark-title{font-size:42px}.mark-title br{display:none}.lead{font-size:17px}.steps{display:none}.final{font-size:64px}}
   .tv .panel{left:5vw;width:34vw;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(13,15,36,.94)}   /* sem desfoque atrás do painel: ele pesa na placa de vídeo das TVs */
   .tv .stage.lefty .panel{left:auto;right:5vw}
   .tv .panel.failed .lead{display:none}   /* com o aviso de câmera e o botão de diagnóstico, a frase de abertura cede o lugar */
+  .tv .stats div{padding:6px 0}           /* o fim de jogo tem três botões: na TV as linhas apertam um pouco para tudo caber sem rolar */
+  .tv .final{font-size:64px}
   .panel.wide{width:min(900px,calc(100% - 32px))}
   .tv .panel.wide{width:90vw}
   .diag-text{margin:0;font:600 15px/1.42 var(--font-body);white-space:pre-wrap;word-break:break-word;color:var(--chalk)}
   @media (min-width:860px){.diag-text{-webkit-column-count:2;column-count:2;-webkit-column-gap:34px;column-gap:34px}}   /* em duas colunas o texto inteiro cabe numa foto */
   .actions.row{grid-template-columns:1fr 1fr}
+  .tv .panel.failed #btn-duo{display:none}   /* sem câmera não há jogo de dois: o botão dá lugar ao aviso */
+  .duel-title{font:900 clamp(22px,2.6vw,38px)/.92 var(--font-display);text-transform:uppercase;color:var(--ember)}
+  .duel-title[data-win="0"]{color:var(--p1)}
+  .duel-title[data-win="1"]{color:var(--p2)}
+  .duel{display:grid;grid-template-columns:1fr 1fr;text-align:center}
+  .duel output{display:block;font:900 clamp(56px,7vw,96px)/.8 var(--font-display);font-variant-numeric:tabular-nums}
+  .duel small{display:block;margin-top:11px;font:800 12px/1 var(--font-body);letter-spacing:.15em;text-transform:uppercase;color:var(--soft)}
+  .duel .p1 output{color:var(--p1)}
+  .duel .p2 output{color:var(--p2)}
+  .duel .lost{opacity:.5}
+  .stats.duo div{display:grid;grid-template-columns:1fr 84px 84px}
+  .stats.duo dd{margin:0;text-align:right}
+  .stats.duo dd:nth-of-type(1){color:var(--p1)}
+  .stats.duo dd:nth-of-type(2){color:var(--p2)}
+  @media (max-width:720px){.duel output{font-size:56px}}
   </style>
   <section class="panel" id="start" aria-labelledby="start-title">
     <h1 class="mark-title" id="start-title">Mão<br> quente</h1>
@@ -163,6 +217,7 @@ button,input{font:inherit;color:inherit}
     </ol>
     <div class="actions">
       <button class="cta" id="btn-cam" type="button">Ligar a câmera</button>
+      <button class="ghost" id="btn-duo" type="button">Dois jogadores</button>
       <button class="ghost" id="btn-ptr" type="button">Jogar com mouse ou toque</button>
       <button class="ghost" id="btn-diag" type="button" hidden>Diagnóstico da câmera</button>
     </div>
@@ -182,6 +237,26 @@ button,input{font:inherit;color:inherit}
     <div class="actions">
       <button class="cta" id="btn-again" type="button">Jogar de novo</button>
       <button class="ghost" id="btn-rewarm" type="button">Refazer o aquecimento</button>
+      <button class="ghost" id="btn-pair" type="button" hidden>Dois jogadores</button>
+    </div>
+  </section>
+
+  <section class="panel" id="over2" aria-labelledby="over2-title" hidden>
+    <span class="label">Fim de jogo</span>
+    <h2 class="duel-title" id="over2-title">Empate</h2>
+    <div class="duel">
+      <div class="p1"><output id="over2-pts1">0</output><small>Jogador 1</small></div>
+      <div class="p2"><output id="over2-pts2">0</output><small>Jogador 2</small></div>
+    </div>
+    <dl class="stats duo">
+      <div><dt>Cestas</dt><dd id="over2-pct1">0 de 0</dd><dd id="over2-pct2">0 de 0</dd></div>
+      <div><dt>Sequência</dt><dd id="over2-run1">0</dd><dd id="over2-run2">0</dd></div>
+      <div><dt>Vitórias</dt><dd id="over2-wins1">0</dd><dd id="over2-wins2">0</dd></div>
+    </dl>
+    <div class="actions">
+      <button class="cta" id="btn-again2" type="button">Revanche</button>
+      <button class="ghost" id="btn-rewarm2" type="button">Refazer o aquecimento</button>
+      <button class="ghost" id="btn-solo" type="button">Um jogador</button>
     </div>
   </section>
 
@@ -415,8 +490,8 @@ function trackerVelocity(T, t, maxAge, maxN, maxGap, gh) {
   for (const q of pick) { if (q.y > low) low = q.y; const ey = q.y - (my + vy * (q.t - mt)), ex = q.x - (mx + vx * (q.t - mt)); res += ey * ey + ex * ex; }
   let seen = 0; const from = pick[n - 1].t - 1e-4; for (let k = s.length - 1; k >= 0 && s[k].t >= from; k--) seen++;
   // low: o ponto mais baixo por onde a ponta passou; res: quanto as amostras fogem de uma reta; step: o último passo (positivo = desceu);
-  // seen: em quantos quadros do trecho a ponta apareceu
-  return { vx, vy, n, span: pick[0].t - pick[n - 1].t, low, res: Math.sqrt(res / n), step: pick[0].y - pick[1].y, seen };
+  // seen: em quantos quadros do trecho a ponta apareceu; lift: quanto subiu, no trecho, o centro de tudo o que se mexe na faixa
+  return { vx, vy, n, span: pick[0].t - pick[n - 1].t, low, res: Math.sqrt(res / n), step: pick[0].y - pick[1].y, seen, lift: pick[n - 1].g - pick[0].g };
 }
 
 // obs: {t, tip|null, cover, global}; ball: {x, y, r} em células. Devolve null ou {type: 'armed'|'busy'|'throw'|'nudge'}
@@ -454,7 +529,10 @@ function trackerFeed(T, obs, ball, cfg) {
     const fromBelow = v.low >= ball.y - ball.r * 0.6;
     // e tem de ter subido de verdade: amostras perto de uma reta, último passo para cima e ponta presente em quase todos os quadros
     const steady = v.res <= Math.max(1.1, 0.25 * sp * v.span) && v.step <= 0.8 && v.seen >= 0.75 * (v.span / f + 1) - 0.01;
-    if (speed >= cfg.minSpeed && up >= cfg.minUp && ripe && fromBelow && steady) {
+    // e o conjunto do movimento sobe junto com a ponta (num gesto de verdade, pelo menos 30% do que ela sobe). Quando o braço volta
+    // para baixo, o rastro dele pisca no alto da faixa e a ponta "pula" para cima sozinha: o conjunto fica onde estava ou desce
+    const together = v.lift >= 0.2 * Math.max(0.5, -v.vy * v.span);
+    if (speed >= cfg.minSpeed && up >= cfg.minUp && ripe && fromBelow && steady && together) {
       T.armed = false; T.quietAt = -1; T.pendingAt = -1;
       return { type: 'throw', speed, angle: Math.atan2(v.vx, -v.vy) };
     }
@@ -480,16 +558,26 @@ function mapThrow(speed, angle, spot, sRef, aimGeo, warm, slack) {
   return { u, a, ex, ez };
 }
 
-function solveLaunch(d, ex, ez, thetaDeg) {
-  const th = thetaDeg * Math.PI / 180, dx = ex, dz = d + ez, dy = HOOP_Y - RELEASE_Y;
+// x0, y0: de onde a bola sai quando não é do eixo da quadra (dois jogadores lado a lado, cada um com a sua bola).
+// O erro continua medido no rumo de quem arremessa: ez ao longo da linha bola-aro, ex para a direita dela. E o ângulo de saída
+// muda o quanto for preciso para a bola chegar ao aro com a mesma inclinação do arremesso de referência: a janela de acerto é a mesma.
+function solveLaunch(d, ex, ez, thetaDeg, x0, y0) {
+  const sx = x0 || 0, sy = y0 === undefined ? RELEASE_Y : y0, dy = HOOP_Y - sy;
+  let th = thetaDeg * Math.PI / 180, dx = ex, dz = d + ez;
+  if (sx !== 0 || sy !== RELEASE_Y) {
+    const L0 = Math.hypot(sx, d), ux = -sx / L0, uz = d / L0;
+    dx = ez * ux + ex * uz - sx; dz = ez * uz - ex * ux + d;
+    th = Math.atan(Math.tan(th) + 2 * dy / L0 - 2 * (HOOP_Y - RELEASE_Y) / d);
+  }
   const L = Math.hypot(dx, dz), c = Math.cos(th), den = 2 * c * c * (L * Math.tan(th) - dy);
   if (den <= 1e-6) return null;
   const v = Math.sqrt(G * L * L / den), vh = v * c;
   return { vx: vh * dx / L, vy: v * Math.sin(th), vz: vh * dz / L, v };
 }
 
-function makeBall(d, vel) {
-  return { x: 0, y: RELEASE_Y, z: -d, vx: vel.vx, vy: vel.vy, vz: vel.vz, age: 0, rim: 0, board: 0, bounces: 0, scored: false, done: false, top: RELEASE_Y };
+function makeBall(d, vel, x0, y0) {
+  const y = y0 === undefined ? RELEASE_Y : y0;
+  return { x: x0 || 0, y, z: -d, vx: vel.vx, vy: vel.vy, vz: vel.vz, age: 0, rim: 0, board: 0, bounces: 0, scored: false, done: false, top: y, from: y };
 }
 
 // um passo de física; ev(nome, força) avisa tabela, aro, cesta, erro e quique
@@ -523,18 +611,19 @@ function stepBall(b, dt, ev) {
     b.y = BALL_R;
     if (b.vy < 0) { const hit = -b.vy; b.vy = hit * E_FLOOR; b.vx *= 0.86; b.vz *= 0.86; b.bounces++; if (hit > 0.6) ev && ev('bounce', hit); }
   }
-  if (!b.done && !b.scored && b.vy < 0 && b.y < HOOP_Y - 0.32 && b.top > RELEASE_Y + 0.05) { b.done = true; ev && ev('miss', 0); }
+  if (!b.done && !b.scored && b.vy < 0 && b.y < HOOP_Y - 0.32 && b.top > b.from + 0.05) { b.done = true; ev && ev('miss', 0); }
   if (b.scored) b.done = true;
 }
 
 // câmera sem rotação, com o centro óptico deslocado para pôr a bola e o aro onde o layout pede.
 // open (0 a 1) afasta a cesta da bola quando o painel sai da frente: jogador no meio, cesta de um lado, mão do outro.
 // tee = {x, y}: onde a bola espera, em frações da tela (x na convenção de quem arremessa com a direita); zoom encolhe a cena inteira.
-function makeCamera(W, H, d, db, hand, open, tee, zoom) {
+// mid: a cesta fica bem em frente desse ponto (cena de dois jogadores: aro no meio, uma bola de cada lado).
+function makeCamera(W, H, d, db, hand, open, tee, zoom, mid) {
   const PW = Math.min(W, H * 1.9), ox = (W - PW) / 2, land = PW >= H, side = hand === 'left' ? -1 : 1, z = zoom || 1;
   const rb = Math.min(H * 0.07, PW * 0.105) * z;
   const tx = tee ? tee.x : (land ? 0.74 : 0.7), ty = tee ? tee.y : 0.69;
-  const bx = ox + PW * (0.5 + side * (tx - 0.5)), hx = ox + PW * (0.5 - side * (land ? 0.04 + 0.1 * (open || 0) : 0.07));
+  const bx = ox + PW * (0.5 + side * (tx - 0.5)), hx = mid ? bx : ox + PW * (0.5 - side * (land ? 0.04 + 0.1 * (open || 0) : 0.07));
   const by = H * ty, hy = by - H * z * (0.355 - 0.03 * (d - 4.225));   // a cesta fica sempre a mesma distância acima da bola
   const f = rb * db / BALL_R, dh = db + d, k = db * dh / d;
   const cx = -(bx - hx) / f * k, cy = (RELEASE_Y / db - HOOP_Y / dh + (by - hy) / f) * k;
@@ -556,7 +645,13 @@ const COL = { night: token('--night'), court: token('--court'), chalk: token('--
 const MAGENTA = '#c0399b';   // degrau entre o frio e a brasa na escala de calor
 const DOT_COLD = [rgba(COL.cold, 0.3), rgba(COL.cold, 0.54), rgba(mix(COL.cold, COL.chalk, 0.4), 0.76)];
 const DOT_HEAT = [rgba(MAGENTA, 0.88), mix(MAGENTA, COL.heat, 0.6), COL.heat, mix(COL.heat, COL.ember, 0.6), mix(COL.ember, '#ffffff', 0.4)];
-const FONT_DISPLAY = token('--font-display');
+const FONT_DISPLAY = token('--font-display'), FONT_BODY = token('--font-body');
+// cores das bolas: a laranja de sempre e a verde-água do segundo jogador. text = a cor dos avisos de cada um sobre a quadra
+const P2_COLOR = token('--p2');
+const TINT = [
+  { body: COL.heat, light: mix(COL.heat, '#ffffff', 0.36), dark: mix(COL.heat, COL.night, 0.5), text: mix(COL.heat, '#ffffff', 0.34) },
+  { body: P2_COLOR, light: mix(P2_COLOR, '#ffffff', 0.45), dark: mix(P2_COLOR, COL.night, 0.58), text: mix(P2_COLOR, '#ffffff', 0.2) },
+];
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // Onde a página está rodando. IN_APP: dentro do app de Android TV, que entrega estes arquivos de dentro do pacote.
@@ -589,24 +684,40 @@ const SREF_MIN = TV ? 0.2 : 0.6;                 // menor "força de referência
 const ZOOM = TV ? 0.85 : 1;                      // na TV a pessoa aparece de corpo inteiro: a cena encolhe e a bola fica do tamanho de uma bola
 const TEE_TV = { x: 0.68, y: 0.58 };             // posição padrão da bola na TV: ao lado do peito de quem está de pé
 const TEE_MIN_Y = 0.529 * ZOOM + 0.02, TEE_MAX_Y = 0.86;   // acima disso a tabela sairia pelo topo da tela
+// Dois jogadores: a cena fica parada, com o aro no meio da tela e na altura que ele tem com a bola padrão de um jogador.
+// Cada bola pode ir para onde o jogador alcança; na quadra ela sai do ponto que corresponde ao lugar dela na tela.
+const DUO_Y = TV ? 0.58 : 0.69;
+const DUO_TEES = TV ? [{ x: 0.3, y: 0.58 }, { x: 0.7, y: 0.58 }] : [{ x: 0.24, y: 0.69 }, { x: 0.76, y: 0.69 }];
+const DUO_GAP = 0.24, DUO_MIN_Y = DUO_Y - 0.2;   // as bolas ficam afastadas (cada uma lê a sua faixa da imagem) e abaixo da tabela
+const DUO_SPAN = ROUND / SPOTS.length;           // com dois, a posição de arremesso muda pelo relógio: 20 s em cada uma
+const NAME = ['Jogador 1', 'Jogador 2'];
 const GAUGE_PERIOD = [1.5, 1.25, 1.05];          // segundos por vaivém do marcador de força, por posição de arremesso
 const GAUGE_ZERO = 0.6, GAUGE_SPAN = 1.6;        // ponto do marcador que dá a força certa, e quanto de força cabe na barra
 const DPR_CAP = [2, 1.5, 1, 0.75];               // qualidade do desenho: cai um degrau se o aparelho não der conta (o último troca nitidez por fluidez)
-const STORE = 'mao-quente:v1', ASK = 'mao-quente:pediu-camera';
+const STORE = 'mao-quente:v1', ASK = 'mao-quente:pediu-camera', DUO_ASK = 'mao-quente:pediu-dois';
 
 let W = 0, H = 0, DPR = 1, GW = 0, S = null, bgDirty = true, dotsDirty = true, scrim = null;
-const T = createTracker();
+// Cada jogador tem a sua bola à espera (tee), o seu rastreador de gesto, a sua força de referência (uma por modo de jogo) e o seu placar.
+// Sozinho, só o primeiro joga. bx, by: a bola na tela; x0, y0: de onde ela sai na quadra, em metros.
+function makePlayer(i) {
+  return { i, T: createTracker(), tee: { ready: false, armed: false, at: 0, born: 0, wobble: 0 },
+    sRef: { cam: 1.6, ptr: 1.6 }, cal: { cam: false, ptr: false }, warm: [], warmKeys: 0,
+    points: 0, shots: 0, makes: 0, streak: 0, bestStreak: 0, made: 0, miss: { short: 0, long: 0, side: 0 },
+    bx: 0, by: 0, x0: 0, y0: RELEASE_Y, aimGeo: 0, guide: [], idleHintAt: 0, stillAt: 0, nudgeAt: -9 };
+}
 const st = {
-  mode: 'none', phase: 'attract', spot: 0, made: 0, points: 0, shots: 0, makes: 0, streak: 0, bestStreak: 0, time: ROUND,
-  sRef: { cam: 1.6, ptr: 1.6 }, cal: { cam: false, ptr: false }, warm: [], warmKeys: 0, miss: { short: 0, long: 0, side: 0 },
-  tee: { ready: false, armed: false, at: 0, born: 0, wobble: 0 },
+  mode: 'none', phase: 'attract', spot: 0, time: ROUND,
+  P: [makePlayer(0), makePlayer(1)], duo: false, wantDuo: false, wins: [0, 0], count: null,
   balls: [], fx: [], net: { x: 0, vx: 0, drop: 0, vd: 0 }, rimGlow: 0, boardFlash: 0,
-  view: { d: SPOTS[0].d, db: SPOTS[0].db, open: 0 }, cam: null, aimGeo: 0, guide: [],
-  settings: { hand: 'right', sens: 3, sound: true, tee: null }, best: 0,
+  view: { d: SPOTS[0].d, db: SPOTS[0].db, open: 0 }, cam: null,
+  settings: { hand: 'right', sens: 3, sound: true, tee: null, duo: null }, best: 0,
   paused: false, diag: false, placing: null, gauge: TV, gaugeT: 0, q: TV ? 1 : 0,
-  clock: 0, endAt: 0, overAt: 0, coachBase: '', hintUntil: 0, busyAt: -9, idleHintAt: 0, nudgeAt: -9, askedCam: 0, stillAt: 0,
+  clock: 0, endAt: 0, overAt: 0, coachBase: '', hintUntil: 0, busyAt: -9, askedCam: 0,
   demo: { t: 0, next: 0.9, swipeAt: -1, fired: false },
 };
+const P1 = st.P[0], SOLO = [P1];
+const players = () => (st.duo ? st.P : SOLO);                        // quem está jogando agora
+const warmed = (p) => p.warm.length + p.warmKeys >= WARM_N;          // já fez os arremessos de teste
 
 /* ---------- som (sintetizado; só começa depois de um clique) ---------- */
 const audio = { ctx: null, out: null, noise: null };
@@ -653,7 +764,7 @@ function sfx(name, k) {
 
 /* ---------- foco: painéis navegáveis por teclado e por controle remoto ---------- */
 function scope() {   // o painel que está na frente, se houver
-  for (const id of ['diag', 'settings', 'pause', 'over', 'start']) if (!$(id).hidden) return $(id);
+  for (const id of ['diag', 'settings', 'pause', 'over', 'over2', 'start']) if (!$(id).hidden) return $(id);
   return null;
 }
 function focusables(el) { return Array.prototype.filter.call(el.querySelectorAll('button, input'), (n) => !n.disabled && n.offsetParent !== null); }
@@ -670,41 +781,56 @@ const keyNav = () => TV || root.classList.contains('kbd');
 /* ---------- placar e textos ---------- */
 function setCoach(text) { st.coachBase = text; if (st.clock >= st.hintUntil && !st.placing) $('coach').textContent = text; }
 function hint(text, secs) { st.hintUntil = st.clock + (secs || 2.2); $('coach').textContent = text; }
-function showScore() { $('pts').textContent = String(st.points); }
+function showScore() { if (st.duo) for (const p of st.P) $('pts' + (p.i + 1)).textContent = String(p.points); else $('pts').textContent = String(P1.points); }
 function showClock() { const s = Math.ceil(Math.max(0, st.time)); $('clock').textContent = String(s); $('clock-box').classList.toggle('late', s <= 10 && st.phase === 'playing'); }
 function showStreak() {
-  const hot = st.streak >= 3, box = $('streak'), dots = box.querySelectorAll('i');
-  dots.forEach((el, i) => el.classList.toggle('on', i < st.streak));
-  box.classList.toggle('hot', hot);
-  $('streak-text').textContent = hot ? (TV ? 'Mão quente ×2' : 'Mão quente: pontos em dobro') : st.streak === 1 ? '1 cesta seguida' : st.streak === 2 ? '2 seguidas' : 'Sequência: 0';   // na TV a cesta fica logo ao lado: texto curto
+  for (const p of players()) {
+    const hot = p.streak >= 3, box = $(st.duo ? 'run' + (p.i + 1) : 'streak');
+    box.querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < p.streak));
+    box.classList.toggle('hot', hot);
+    box.querySelector('span').textContent = hot ? (TV || st.duo ? 'Mão quente ×2' : 'Mão quente: pontos em dobro') : p.streak === 1 ? '1 cesta seguida' : p.streak === 2 ? '2 seguidas' : 'Sequência: 0';   // na TV a cesta fica logo ao lado: texto curto
+  }
 }
-function showSpot() { const s = SPOTS[st.spot]; $('spot-name').textContent = s.name; $('spot-meta').textContent = `${s.far} da cesta · vale ${s.pts}`; }
-function showForce(m, spot) {
-  const zone = $('force').querySelector('.zone'), mark = $('force').querySelector('.mark');
-  if (!m) { zone.hidden = true; mark.hidden = true; $('force-text').textContent = st.mode === 'cam' ? 'Força: medindo o seu gesto' : 'Força: ainda sem arremesso'; return; }
+function showSpot() {
+  const s = SPOTS[st.spot];
+  $('spot-name').textContent = s.name; $('spot-meta').textContent = `${s.far} da cesta · vale ${s.pts}`;
+  $('clock-label').textContent = st.duo ? `${s.name} · vale ${s.pts}` : 'Tempo';   // com dois, a posição de arremesso aparece junto do relógio
+}
+function forceNote(p, text) { $(st.duo ? 'force' + (p.i + 1) : 'force-text').textContent = text; }
+function showForce(p, m, spot) {
+  const track = $(st.duo ? 'track' + (p.i + 1) : 'force'), zone = track.querySelector('.zone'), mark = track.querySelector('.mark');
+  if (st.duo) track.style.visibility = m ? '' : 'hidden';   // no placar de dois, a barra só aparece quando há um arremesso para mostrar
+  if (!m) { zone.hidden = true; mark.hidden = true; forceNote(p, st.mode === 'cam' ? 'Força: medindo o seu gesto' : 'Força: ainda sem arremesso'); return; }
   const u0 = Math.log(spot.tol), span = 3.2 * u0, k = clamp(m.u / span, -1, 1);
   zone.hidden = false; mark.hidden = false;
   zone.style.setProperty('--zone', `${(1.25 * u0 / span * 100).toFixed(1)}%`);
   mark.style.setProperty('--at', `${(50 + k * 50).toFixed(1)}%`);
-  $('force-text').textContent = Math.abs(m.u) <= 1.25 * u0 ? 'Força: na medida' : m.u < 0 ? 'Força: fraca' : 'Força: forte demais';
+  forceNote(p, Math.abs(m.u) <= 1.25 * u0 ? 'Força: na medida' : m.u < 0 ? 'Força: fraca' : 'Força: forte demais');
 }
+function warmNote(p) { const n = p.warm.length + p.warmKeys; forceNote(p, n >= WARM_N ? 'Aquecido!' : `Aquecimento: ${n} de ${WARM_N}`); }   // com dois, cada um acompanha o seu aquecimento
 function syncPanels() {   // quem aparece: painéis, placar, avisos de câmera e o foco
-  const p = st.phase, placing = !!st.placing;
+  const p = st.phase, placing = !!st.placing, duo = st.duo;
   stage.dataset.phase = p; stage.dataset.mode = st.mode;
-  $('start').hidden = p !== 'attract' || placing || st.diag; $('over').hidden = p !== 'over' || placing || st.diag; $('pause').hidden = !st.paused || st.diag; $('diag').hidden = !st.diag;
+  if (duo) stage.dataset.duo = '1'; else delete stage.dataset.duo;
+  $('start').hidden = p !== 'attract' || placing || st.diag; $('pause').hidden = !st.paused || st.diag; $('diag').hidden = !st.diag;
+  $('over').hidden = p !== 'over' || duo || placing || st.diag; $('over2').hidden = p !== 'over' || !duo || placing || st.diag;
   $('hud').hidden = !placing && (p === 'attract' || p === 'over');
+  $('side1').hidden = !duo; $('side2').hidden = !duo;
   $('live').hidden = st.mode !== 'cam'; $('live-tv').hidden = !(TV && st.mode === 'cam');
+  $('btn-place').textContent = $('btn-place2').textContent = duo ? 'Posicionar as bolas' : 'Posicionar a bola';
+  $('btn-pair').hidden = st.mode !== 'cam';   // passar para dois jogadores só com a câmera ligada
   const keys = $('keys-hint'); keys.hidden = !TV;
   keys.textContent = st.mode === 'cam' ? 'Voltar: pausa e posição da bola' : 'OK: arremessar · Voltar: pausa';
   if (keyNav()) { const sc = scope(); if (!sc) blurActive(); else if (!sc.contains(document.activeElement)) focusFirst(sc); }
 }
 function phaseChanged() {
   const p = st.phase, key = TV ? 'OK' : 'Espaço';
-  syncPanels(); appLog('fase ' + p + ', modo ' + st.mode);
-  if (p === 'warmup') setCoach(st.mode === 'cam' ? `Aquecimento 1 de ${WARM_N}: passe a mão pela bola, de baixo para cima.`
+  syncPanels(); appLog('fase ' + p + ', modo ' + st.mode + (st.duo ? ', dois jogadores' : ''));
+  if (p === 'warmup') setCoach(st.duo ? `Aquecimento: cada um passa a mão pela sua bola, de baixo para cima, ${WARM_N} vezes.`
+    : st.mode === 'cam' ? `Aquecimento 1 de ${WARM_N}: passe a mão pela bola, de baixo para cima.`
     : st.gauge ? `Aquecimento 1 de ${WARM_N}: aperte ${key} com o marcador na faixa clara.`
     : `Aquecimento 1 de ${WARM_N}: arraste a bola para cima, na direção da cesta.`);
-  else if (p === 'ready') setCoach(st.mode === 'ptr' && st.gauge ? `Valendo. Aperte ${key} com o marcador na faixa clara: o relógio de ${ROUND} s parte no primeiro arremesso.` : `Valendo. O relógio de ${ROUND} s parte no primeiro arremesso.`);
+  else if (p === 'ready') setCoach(st.duo ? `Preparar: o relógio de ${ROUND} s já vai partir para os dois.` : st.mode === 'ptr' && st.gauge ? `Valendo. Aperte ${key} com o marcador na faixa clara: o relógio de ${ROUND} s parte no primeiro arremesso.` : `Valendo. O relógio de ${ROUND} s parte no primeiro arremesso.`);
   else if (p === 'ending') setCoach('Tempo! As bolas no ar ainda valem.');
   else setCoach('');
   showClock();
@@ -712,36 +838,66 @@ function phaseChanged() {
 
 /* ---------- fluxo do jogo ---------- */
 function resetRound() {
-  st.points = st.shots = st.makes = st.streak = st.bestStreak = st.made = 0; st.spot = 0; st.time = ROUND; st.overAt = 0;
-  st.miss = { short: 0, long: 0, side: 0 };
+  for (const p of st.P) { p.points = p.shots = p.makes = p.streak = p.bestStreak = p.made = 0; p.miss = { short: 0, long: 0, side: 0 }; }
+  st.spot = 0; st.time = ROUND; st.overAt = 0; st.count = null;
   st.balls = st.balls.filter((b) => !b.meta.demo && b.age < 0.2);
-  showScore(); showStreak(); showSpot(); showForce(null);
+  showScore(); showStreak(); showSpot(); for (const p of players()) showForce(p, null);
 }
-function teeSpawn(delay) { st.tee.ready = false; st.tee.armed = false; st.tee.at = st.clock + delay; }
+function teeSpawn(delay, only) {   // a bola nova chega daqui a pouco: a de um jogador, ou a de todos
+  if (st.count) return;   // na contagem da partida de dois não há bola: elas chegam juntas no "valendo"
+  for (const p of st.P) if (!only || p === only) { p.tee.ready = false; p.tee.armed = false; p.tee.at = st.clock + delay; }
+}
+function teeHold() { for (const p of st.P) { p.tee.ready = false; p.tee.armed = false; p.tee.at = -1; } }   // sem bola até segunda ordem
+function countdown() { teeHold(); st.count = { n: 3, at: st.clock + 0.9 }; }   // com dois, a partida começa numa contagem: o relógio parte igual para os dois
+function repeatNote() { if (st.mode === 'cam') for (const p of players()) forceNote(p, st.duo ? 'Repita o seu gesto' : 'Força: repita o gesto do aquecimento'); }
 function beginWarmup(mode) {
-  st.mode = mode; st.warm = []; st.warmKeys = 0; st.paused = false; resetRound(); st.phase = 'warmup'; st.balls = []; st.hintUntil = 0;
+  st.mode = mode; for (const p of st.P) { p.warm = []; p.warmKeys = 0; } st.paused = false; resetRound(); st.phase = 'warmup'; st.balls = []; st.hintUntil = 0;
   teeSpawn(0.5); closeSettings(true); phaseChanged();
+  if (st.duo) for (const p of st.P) warmNote(p);
 }
 function startRound() {
-  st.paused = false; resetRound(); st.phase = 'ready'; st.hintUntil = 0; teeSpawn(0.4); phaseChanged();
-  if (st.mode === 'cam') $('force-text').textContent = 'Força: repita o gesto do aquecimento';
+  st.paused = false; resetRound(); st.phase = 'ready'; st.hintUntil = 0;
+  if (st.duo) countdown(); else teeSpawn(0.4);
+  phaseChanged(); repeatNote();
+}
+function setDuo(on) {   // um ou dois jogadores: muda a cena (aro no meio, uma bola de cada lado) e zera o placar de vitórias
+  st.duo = !!on; st.wins = [0, 0]; st.count = null; st.balls = [];
+  refreshCamera();
 }
 function finishRound() {
   st.phase = 'over'; st.paused = false;
-  const record = st.points > st.best;
-  if (record) { st.best = st.points; save(); }
-  $('over-pts').textContent = String(st.points);
-  $('over-pct').textContent = st.shots ? `${st.makes} de ${st.shots} (${Math.round(st.makes / st.shots * 100)}%)` : '0 de 0';
-  $('over-streak').textContent = String(st.bestStreak);
-  $('over-best').textContent = record && st.points ? `${st.best} (novo)` : String(st.best);
-  const m = st.miss, worst = Math.max(m.short, m.long, m.side), cam = st.mode === 'cam';
-  $('over-tip').textContent = !st.shots ? (cam ? 'Nenhum arremesso saiu. Passe a mão pela bola num gesto só, de baixo para cima.' : 'Nenhum arremesso saiu.')
+  if (st.duo) finishDuo(); else finishSolo();
+  closeSettings(true); phaseChanged();
+  $(st.duo ? 'btn-again2' : 'btn-again').focus({ preventScroll: true });
+}
+function finishSolo() {
+  const p = P1, record = p.points > st.best;
+  if (record) { st.best = p.points; save(); }
+  $('over-pts').textContent = String(p.points);
+  $('over-pct').textContent = p.shots ? `${p.makes} de ${p.shots} (${Math.round(p.makes / p.shots * 100)}%)` : '0 de 0';
+  $('over-streak').textContent = String(p.bestStreak);
+  $('over-best').textContent = record && p.points ? `${st.best} (novo)` : String(st.best);
+  const m = p.miss, worst = Math.max(m.short, m.long, m.side), cam = st.mode === 'cam';
+  $('over-tip').textContent = !p.shots ? (cam ? 'Nenhum arremesso saiu. Passe a mão pela bola num gesto só, de baixo para cima.' : 'Nenhum arremesso saiu.')
     : !worst ? 'Nenhum erro. Na próxima, tente manter o ritmo nos três pontos.'
     : worst === m.short ? (cam ? 'A maioria dos erros ficou curta: faça o gesto mais rápido.' : 'A maioria dos erros ficou curta: solte com mais força.')
     : worst === m.long ? (cam ? 'A maioria dos erros passou do aro: tire um pouco de força do gesto.' : 'A maioria dos erros passou do aro: solte com menos força.')
     : 'A maioria dos erros saiu de lado: suba a mão reto, na direção da cesta.';
-  closeSettings(true); phaseChanged();
-  $('btn-again').focus({ preventScroll: true });
+}
+function finishDuo() {   // quem fez mais pontos leva a partida; as vitórias somam até alguém sair do modo de dois
+  const a = st.P[0], b = st.P[1], win = a.points === b.points ? -1 : a.points > b.points ? 0 : 1, title = $('over2-title');
+  if (win >= 0) st.wins[win]++;
+  title.textContent = win < 0 ? 'Empate' : `${NAME[win]} venceu`;
+  if (win < 0) delete title.dataset.win; else title.dataset.win = String(win);
+  for (const p of st.P) {
+    const n = p.i + 1;
+    $('over2-pts' + n).textContent = String(p.points);
+    $('over2-pts' + n).parentNode.classList.toggle('lost', win >= 0 && win !== p.i);
+    $('over2-pct' + n).textContent = `${p.makes} de ${p.shots}`;
+    $('over2-run' + n).textContent = String(p.bestStreak);
+    $('over2-wins' + n).textContent = String(st.wins[p.i]);
+  }
+  appLog(`fim de jogo de dois: ${a.points} a ${b.points}`);
 }
 function quitToStart() {
   st.paused = false; st.placing = null; delete stage.dataset.placing; closeSettings(true);
@@ -749,60 +905,65 @@ function quitToStart() {
   st.mode = 'none'; st.phase = 'attract'; st.balls = []; teeSpawn(0.3); st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1; phaseChanged();
 }
 
-function launch(speed, angle, demo, fromKey) {
-  const spot = SPOTS[st.spot], warm = st.phase === 'warmup';
-  if (!demo && !fromKey && !warm && !st.cal[st.mode]) { st.sRef[st.mode] = clamp(speed / spot.force, SREF_MIN, 6); st.cal[st.mode] = true; }   // sem aquecimento de gesto, o primeiro gesto vira a referência
-  const m = demo || mapThrow(speed, angle, spot, st.sRef[st.mode] || 1.6, st.aimGeo, warm, st.mode === 'cam' ? CAM.aim : 1);
-  const vel = solveLaunch(spot.d, m.ex, AIM_BACK + m.ez, spot.theta) || solveLaunch(spot.d, 0, AIM_BACK, spot.theta);
-  const b = makeBall(spot.d, vel);
-  b.meta = { demo: !!demo, warm, pts: spot.pts, m, hot: !demo && !warm && st.streak >= 3 };
+function launch(p, speed, angle, demo, fromKey) {
+  const spot = SPOTS[st.spot], warm = st.phase === 'warmup', mode = st.mode, test = warm && !demo && !warmed(p);   // test: um dos arremessos que medem o gesto
+  if (!demo && !fromKey && !warm && !p.cal[mode]) { p.sRef[mode] = clamp(speed / spot.force, SREF_MIN, 6); p.cal[mode] = true; }   // sem aquecimento de gesto, o primeiro gesto vira a referência
+  const m = demo || mapThrow(speed, angle, spot, p.sRef[mode] || 1.6, p.aimGeo, warm && (test || !st.duo), mode === 'cam' ? CAM.aim : 1);
+  const vel = solveLaunch(spot.d, m.ex, AIM_BACK + m.ez, spot.theta, p.x0, p.y0) || solveLaunch(spot.d, 0, AIM_BACK, spot.theta, p.x0, p.y0);
+  const b = makeBall(spot.d, vel, p.x0, p.y0);
+  b.meta = { p, tint: st.duo ? p.i : 0, demo: !!demo, warm, pts: spot.pts, m, hot: !demo && !warm && p.streak >= 3 };
   b.spin = 0; b.spinRate = -11; b.fade = 1; b.doneAt = 0;
   st.balls.push(b);
-  st.tee.ready = false; st.tee.armed = false; st.tee.at = st.clock + RESPAWN;
+  p.tee.ready = false; p.tee.armed = false; p.tee.at = st.clock + RESPAWN;
   if (demo) return;
   sfx('throw');
   if (warm) {
-    if (fromKey) st.warmKeys++; else st.warm.push(speed);
-    showForce(null);
-    const n = st.warm.length + st.warmKeys;
-    if (n >= WARM_N) {
-      if (st.warm.length) { const s = st.warm.slice().sort((p, q) => p - q); st.sRef[st.mode] = clamp(s[s.length >> 1], SREF_MIN, 6); st.cal[st.mode] = true; }   // a mediana vira a "força certa" do lance livre
-      st.phase = 'ready'; phaseChanged();
-      if (st.mode === 'cam') $('force-text').textContent = 'Força: repita o gesto do aquecimento';
-    } else setCoach(`Aquecimento ${n + 1} de ${WARM_N}: repita o mesmo gesto.`);
+    if (test) { if (fromKey) p.warmKeys++; else p.warm.push(speed); }
+    const n = p.warm.length + p.warmKeys;
+    if (test && n >= WARM_N && p.warm.length) { const s = p.warm.slice().sort((a, c) => a - c); p.sRef[mode] = clamp(s[s.length >> 1], SREF_MIN, 6); p.cal[mode] = true; }   // a mediana vira a "força certa" do lance livre
+    if (!st.duo) showForce(p, null); else if (test) { showForce(p, null); warmNote(p); } else showForce(p, m, spot);   // com dois, quem já aqueceu segue treinando enquanto espera o outro
+    if (players().every(warmed)) {
+      st.phase = 'ready'; if (st.duo) countdown();
+      phaseChanged(); repeatNote();
+    } else if (!st.duo) setCoach(`Aquecimento ${n + 1} de ${WARM_N}: repita o mesmo gesto.`);
+    else if (test && n >= WARM_N) { const o = st.P[1 - p.i], left = WARM_N - o.warm.length - o.warmKeys; setCoach(`${NAME[p.i]} aquecido. ${NAME[o.i]}: ${left === 1 ? 'falta 1 arremesso' : `faltam ${left} arremessos`} de teste.`); }
     return;
   }
-  if (st.phase === 'ready') { st.phase = 'playing'; phaseChanged(); }
-  st.shots++; showForce(m, spot);
+  if (st.phase === 'ready') { st.phase = 'playing'; st.count = null; phaseChanged(); }
+  p.shots++; showForce(p, m, spot);
 }
 
-function nudge(why) {   // a mão passou pela bola sem arremessar: a bola balança; a dica só aparece de vez em quando
-  st.tee.wobble = 1; st.tee.armed = st.mode !== 'cam';
-  if (why === 'down' && st.phase !== 'warmup') return;   // baixar o braço pela bola faz parte do gesto
-  if (st.clock - st.nudgeAt < 4) return;
-  st.nudgeAt = st.clock;
-  hint(why === 'down' ? 'De baixo para cima.' : 'Mais rápido e para cima, num gesto só.');
+function nudge(p, why) {   // a mão passou pela bola sem arremessar: a bola balança; a dica só aparece de vez em quando
+  p.tee.wobble = 1; p.tee.armed = st.mode !== 'cam';
+  if (why === 'down' && (st.phase !== 'warmup' || warmed(p))) return;   // baixar o braço pela bola faz parte do gesto: só vira dica enquanto a pessoa aprende
+  if (st.clock - p.nudgeAt < 4) return;
+  p.nudgeAt = st.clock;
+  hint(st.duo ? `${NAME[p.i]}: ${why === 'down' ? 'de baixo para cima.' : 'mais rápido e para cima, num gesto só.'}` : why === 'down' ? 'De baixo para cima.' : 'Mais rápido e para cima, num gesto só.');
 }
-function onSensorEvent(e) {
+function onSensorEvent(p, e) {
   if (!e) return;
-  if (e.type === 'armed') st.tee.armed = true;
-  else if (e.type === 'busy') { st.tee.armed = false; if (st.clock - st.busyAt > 3) { st.busyAt = st.clock; hint('Muito movimento na imagem. Espere a cena parar.', 2.6); } }
-  else if (e.type === 'nudge') nudge(e.why);
-  else if (e.type === 'throw') launch(e.speed, e.angle);
+  if (e.type === 'armed') p.tee.armed = true;
+  else if (e.type === 'busy') { p.tee.armed = false; if (st.clock - st.busyAt > 3) { st.busyAt = st.clock; hint('Muito movimento na imagem. Espere a cena parar.', 2.6); } }
+  else if (e.type === 'nudge') nudge(p, e.why);
+  else if (e.type === 'throw') launch(p, e.speed, e.angle);
 }
 
 // sem câmera e sem mouse (teclado ou controle remoto): um marcador sobe e desce ao lado da bola e a tecla decide a força
 function gaugeP() { const ph = (st.gaugeT / GAUGE_PERIOD[st.spot]) % 1; return ph < 0.5 ? ph * 2 : 2 - ph * 2; }
 function keyThrow() {
-  if (!st.tee.ready || (st.phase !== 'warmup' && st.phase !== 'ready' && st.phase !== 'playing')) return;
+  if (!P1.tee.ready || (st.phase !== 'warmup' && st.phase !== 'ready' && st.phase !== 'playing')) return;
   if (!st.gauge) { st.gauge = true; st.gaugeT = 0; hint('Aperte de novo com o marcador na faixa clara.', 3); return; }
   const spot = SPOTS[st.spot], u = (gaugeP() - GAUGE_ZERO) * GAUGE_SPAN;
-  launch(st.sRef.ptr * spot.force * Math.exp(u), st.aimGeo / 2, null, true);
+  launch(P1, P1.sRef.ptr * spot.force * Math.exp(u), P1.aimGeo / 2, null, true);
 }
 
-function popText(text, color, size, lift) {
-  const p = project(st.cam, 0, HOOP_Y + (lift || 0.75), 0);
-  st.fx.push({ kind: 'text', text, color, size, x: p.x, y: Math.max(size * 0.7, p.y), life: 0, max: 1.15 });
+function popText(text, color, size, lift, who) {   // who: com dois jogadores, o aviso de cada um sai do seu lado da cesta
+  const p = project(st.cam, 0, HOOP_Y + (lift || 0.75), 0), side = st.duo && who ? (who.i ? 1 : -1) : 0;
+  if (side) size *= 0.8;
+  st.fx.push({ kind: 'text', text, color, size, x: p.x + side * Math.max(16, RIM_R * p.s * 0.8), y: Math.max(size * 0.7, p.y), align: side < 0 ? 'right' : side > 0 ? 'left' : 'center', life: 0, max: 1.15 });
+}
+function bigText(text) {   // contagem para a partida de dois, no meio da tela
+  st.fx.push({ kind: 'text', text, color: COL.chalk, size: clamp(H * (text.length > 1 ? 0.12 : 0.25), 40, 240), x: W / 2, y: H * 0.52, align: 'center', life: 0, max: 0.78 });
 }
 function sparks(n, color) {
   const p = project(st.cam, 0, HOOP_Y - 0.2, 0);
@@ -810,34 +971,35 @@ function sparks(n, color) {
   for (let i = 0; i < n; i++) st.fx.push({ kind: 'spark', color, x: p.x + (Math.random() - 0.5) * p.s * 0.4, y: p.y, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 120, life: 0, max: 0.5 + Math.random() * 0.5, r: 2 + Math.random() * 2.5 });
 }
 function scored(b) {
+  const p = b.meta.p, duo = st.duo, mine = duo ? TINT[p.i].text : COL.chalk;
   b.doneAt = st.clock;
   st.net.vx += clamp(b.vx * 0.5 + (Math.random() - 0.5) * 0.3, -1, 1); st.net.vd += 3; st.rimGlow = 1;
   const clean = !b.rim && !b.board;
   sfx(clean ? 'swish' : 'score'); if (!clean) sfx('swish');
   const label = clean ? 'LIMPA!' : b.board ? 'DE TABELA!' : 'CESTA!';
   const big = clamp(H * 0.075, 26, 60);
-  if (b.meta.demo || b.meta.warm) { popText(label, COL.chalk, big); sparks(8, COL.ember); return; }
-  const hot = st.streak >= 3, pts = b.meta.pts * (hot ? 2 : 1);
-  st.points += pts; st.makes++; st.streak++; st.made++; st.bestStreak = Math.max(st.bestStreak, st.streak);
+  if (b.meta.demo || b.meta.warm) { popText(label, mine, big, 0, p); sparks(8, COL.ember); return; }
+  const hot = p.streak >= 3, pts = b.meta.pts * (hot ? 2 : 1);
+  p.points += pts; p.makes++; p.streak++; p.made++; p.bestStreak = Math.max(p.bestStreak, p.streak);
   showScore(); showStreak();
-  popText(label, hot ? COL.ember : COL.chalk, big);
-  popText(`+${pts}`, COL.ember, big * 0.8, 0.26);
-  sparks(hot ? 22 : 12, hot ? COL.ember : COL.heat);
-  if (st.streak === 3) { sfx('hot'); hint('Mão quente! Cada cesta vale o dobro até você errar.', 2.6); }
-  if (st.made >= 2 && st.phase === 'playing') {
-    st.made = 0; st.spot = (st.spot + 1) % SPOTS.length; showSpot(); teeSpawn(0.6);
+  popText(label, hot ? COL.ember : mine, big, 0, p);
+  popText(`+${pts}`, COL.ember, big * 0.8, 0.26, p);
+  sparks(hot ? 22 : 12, hot ? COL.ember : duo ? TINT[p.i].body : COL.heat);
+  if (p.streak === 3) { sfx('hot'); hint(duo ? `${NAME[p.i]} com a mão quente: cada cesta vale o dobro até errar.` : 'Mão quente! Cada cesta vale o dobro até você errar.', 2.6); }
+  if (!duo && p.made >= 2 && st.phase === 'playing') {   // sozinho, duas cestas levam à posição seguinte (com dois, quem manda é o relógio)
+    p.made = 0; st.spot = (st.spot + 1) % SPOTS.length; showSpot(); teeSpawn(0.6);
     const s = SPOTS[st.spot], more = st.mode === 'cam' ? 'no gesto' : 'no arremesso';
-    if (st.streak !== 3) hint(st.spot === 0 ? 'De volta ao lance livre.' : st.spot === 1 ? `${s.name}, ${s.far}. Mais força ${more}.` : `${s.name}, ${s.far}: vale 3. Mais força ainda.`, 2.8);
+    if (p.streak !== 3) hint(st.spot === 0 ? 'De volta ao lance livre.' : st.spot === 1 ? `${s.name}, ${s.far}. Mais força ${more}.` : `${s.name}, ${s.far}: vale 3. Mais força ainda.`, 2.8);
   }
 }
 function missed(b) {
   b.doneAt = st.clock;
   if (b.meta.demo) return;
-  const m = b.meta.m, kind = Math.abs(m.ez) >= Math.abs(m.ex) * 0.8 ? (m.ez < 0 ? 'short' : 'long') : 'side';
+  const p = b.meta.p, m = b.meta.m, kind = Math.abs(m.ez) >= Math.abs(m.ex) * 0.8 ? (m.ez < 0 ? 'short' : 'long') : 'side';
   const label = b.rim ? 'NO ARO' : b.board ? 'SÓ TABELA' : kind === 'short' ? 'CURTA' : kind === 'long' ? 'FORTE DEMAIS' : 'DE LADO';
-  popText(label, rgba(COL.chalk, 0.78), clamp(H * 0.05, 20, 40), 0.55);
+  popText(label, st.duo ? rgba(TINT[p.i].text, 0.86) : rgba(COL.chalk, 0.78), clamp(H * 0.05, 20, 40), 0.55, p);
   if (b.meta.warm) return;
-  st.miss[kind]++; st.streak = 0; showStreak();
+  p.miss[kind]++; p.streak = 0; showStreak();
 }
 let curBall = null;
 function ballEvent(name, k) {
@@ -869,28 +1031,55 @@ function teeFromScreen(fx, fy) {   // de fração da tela para a posição guard
   const PW = Math.min(W, H * 1.9), ox = (W - PW) / 2, side = st.settings.hand === 'left' ? -1 : 1;
   return { x: clamp(0.5 + side * ((fx * W - ox) / PW - 0.5), 0.1, 0.9), y: clamp(fy, TEE_MIN_Y, TEE_MAX_Y) };
 }
+// Com dois jogadores as posições são frações da tela, sem espelhar pela mão: a bola 1 fica sempre à esquerda da 2
+function duoNow() {
+  const p = st.placing, solo = st.settings.tee;
+  if (p && p.duo) return p.cur;
+  if (st.settings.duo || !solo) return st.settings.duo || DUO_TEES;
+  const y = clamp(solo.y, DUO_MIN_Y, TEE_MAX_Y);   // quem já pôs a bola na altura da mão no jogo de um começa com as duas bolas nessa altura
+  return [{ x: DUO_TEES[0].x, y }, { x: DUO_TEES[1].x, y }];
+}
+function duoClamp(cur, i) {
+  const t = cur[i], o = cur[1 - i];
+  t.x = i ? clamp(t.x, Math.max(0.1, o.x + DUO_GAP), 0.9) : clamp(t.x, 0.1, Math.min(0.9, o.x - DUO_GAP));
+  t.y = clamp(t.y, DUO_MIN_Y, TEE_MAX_Y);
+}
+function placeCoach() {
+  const p = st.placing, who = p.duo ? NAME[p.who] + ': ' : '';
+  $('coach').textContent = p.duo ? (TV ? `${who}use as setas para deixar a sua bola ao alcance da mão. OK confirma.` : `${who}arraste a sua bola ou use as setas até o alcance da mão. Enter confirma.`)
+    : TV ? 'Use as setas para deixar a bola ao alcance da sua mão. OK confirma.' : 'Arraste a bola ou use as setas até o alcance da sua mão. Enter confirma.';
+}
 function startPlacing(then) {
   const c = st.cam;
-  st.placing = { then, old: st.settings.tee, cur: teeFromScreen(c.bx / W, c.by / H) };
-  st.settings.tee = st.placing.cur; st.paused = false; closeSettings(true);
+  if (st.duo) st.placing = { then, duo: true, who: 0, cur: duoNow().map((t) => ({ x: t.x, y: t.y })) };   // uma bola de cada vez: primeiro a do jogador 1
+  else { st.placing = { then, old: st.settings.tee, cur: teeFromScreen(c.bx / W, c.by / H) }; st.settings.tee = st.placing.cur; }
+  st.paused = false; closeSettings(true);
   stage.dataset.placing = '1'; syncPanels(); blurActive();
-  $('coach').textContent = TV ? 'Use as setas para deixar a bola ao alcance da sua mão. OK confirma.' : 'Arraste a bola ou use as setas até o alcance da sua mão. Enter confirma.';
-  refreshCamera();
+  placeCoach(); refreshCamera();
 }
 function placeMove(dx, dy) {
   const p = st.placing, side = st.settings.hand === 'left' ? -1 : 1; if (!p) return;
-  p.cur.x = clamp(p.cur.x + side * dx * 0.02, 0.1, 0.9); p.cur.y = clamp(p.cur.y + dy * 0.02, TEE_MIN_Y, TEE_MAX_Y);
+  if (p.duo) { const t = p.cur[p.who]; t.x += dx * 0.02; t.y += dy * 0.02; duoClamp(p.cur, p.who); }
+  else { p.cur.x = clamp(p.cur.x + side * dx * 0.02, 0.1, 0.9); p.cur.y = clamp(p.cur.y + dy * 0.02, TEE_MIN_Y, TEE_MAX_Y); }
   refreshCamera();
 }
-function placeAt(e) {
+function placeAt(e, grab) {   // grab: o toque acabou de começar; com duas bolas, ele pega a mais próxima
   const p = st.placing, r = canvas.getBoundingClientRect(); if (!p) return;
-  const t = teeFromScreen((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
-  p.cur.x = t.x; p.cur.y = t.y; refreshCamera();
+  const fx = (e.clientX - r.left) / r.width, fy = (e.clientY - r.top) / r.height;
+  if (p.duo) {
+    const PW = Math.min(W, H * 1.9), x = (fx * W - (W - PW) / 2) / PW;
+    if (grab) { const who = Math.abs(x - p.cur[0].x) <= Math.abs(x - p.cur[1].x) ? 0 : 1; if (who !== p.who) { p.who = who; placeCoach(); } }
+    const t = p.cur[p.who]; t.x = x; t.y = fy; duoClamp(p.cur, p.who);
+  } else { const t = teeFromScreen(fx, fy); p.cur.x = t.x; p.cur.y = t.y; }
+  refreshCamera();
 }
 function placeDone(ok) {
   const p = st.placing; if (!p) return;
+  if (ok && p.duo && p.who === 0) { p.who = 1; placeCoach(); return; }   // confirmada a primeira, é a vez da segunda
   st.placing = null; delete stage.dataset.placing;
-  if (ok) { st.settings.tee = { x: Math.round(p.cur.x * 1000) / 1000, y: Math.round(p.cur.y * 1000) / 1000 }; save(); } else st.settings.tee = p.old;
+  const round = (t) => ({ x: Math.round(t.x * 1000) / 1000, y: Math.round(t.y * 1000) / 1000 });
+  if (p.duo) { if (ok) { st.settings.duo = p.cur.map(round); save(); } }
+  else if (ok) { st.settings.tee = round(p.cur); save(); } else st.settings.tee = p.old;
   refreshCamera();
   if (p.then === 'warmup') { beginWarmup(st.mode); return; }
   syncPanels(); $('coach').textContent = st.coachBase; st.hintUntil = 0;
@@ -1014,8 +1203,8 @@ function camSettled() {   // o pedido de câmera terminou bem: some o aviso de e
 function cameraStarted() {   // a câmera está entregando imagem, venha ela do navegador ou do app
   camSettled();
   S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; tCam = 0; camSeen = performance.now() / 1000; camDt = 1 / 30; camFrames = 0; dimTold = false;
-  beginWarmup('cam');
-  if (TV && !st.settings.tee) startPlacing('warmup');   // primeira vez na TV: antes de tudo, a pessoa põe a bola ao alcance da mão
+  setDuo(st.wantDuo); beginWarmup('cam');
+  if (TV && !st.duo && !st.settings.tee) startPlacing('warmup');   // primeira vez na TV: antes de tudo, a pessoa põe a bola ao alcance da mão (com dois, cada um se ajeita diante da sua)
 }
 async function openNative() {   // o app abre a câmera pelo Android e a página busca dele uma imagem pequena a cada quadro
   if (!APP || typeof APP.cameraNativaLigar !== 'function' || typeof APP.quadro !== 'function') return false;
@@ -1049,11 +1238,11 @@ function stopCamera() {
   camStream = null; camNative = false; camPoll = false; video.srcObject = null;
   if (st.mode === 'cam') {
     st.mode = 'none'; st.phase = 'attract'; st.paused = false; st.placing = null; delete stage.dataset.placing;
-    st.balls = []; st.tee.at = st.clock + 0.3; st.tee.ready = false; st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1;
+    setDuo(false); teeSpawn(0.3); st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1;
     closeSettings(true); phaseChanged();
   }
 }
-function teeCell() { const c = st.cam; return { x: c.bx / W * GW, y: c.by / H * GH, r: c.rb / H * GH }; }
+function teeCell(p) { return { x: p.bx / W * GW, y: p.by / H * GH, r: st.cam.rb / H * GH }; }   // a bola de um jogador, em pontos da grade da câmera
 function cameraFrame(wall, media) {
   if (document.hidden || !W || !camStream) return;
   const vw = video.videoWidth, vh = video.videoHeight; if (!vw || !vh) return;
@@ -1096,9 +1285,10 @@ function frameIn(rgba, wall, media) {   // um quadro novo da câmera, já na gra
   sensorIngest(S, rgba, SENS[st.settings.sens - 1], dt);
   if ((frameNo++ & 7) === 0) sensorLevels(S);
   if (st.q < 2 || (frameNo & 1)) dotsDirty = true;
-  if (st.tee.ready && st.mode === 'cam' && !st.paused && !st.placing) {
-    const b = teeCell(), o = sensorObserve(S, b); o.t = tCam;
-    onSensorEvent(trackerFeed(T, o, b, CAM));
+  if (st.mode === 'cam' && !st.paused && !st.placing) for (const p of players()) {   // a mesma imagem, um rastreador por bola
+    if (!p.tee.ready) continue;
+    const b = teeCell(p), o = sensorObserve(S, b); o.t = tCam;
+    onSensorEvent(p, trackerFeed(p.T, o, b, CAM));
   }
 }
 
@@ -1120,19 +1310,19 @@ function ptrFeed(e, end) {
   const prev = ptr.s[ptr.s.length - 1];
   stamp(p.x, p.y, 2.4, 1);
   ptr.s.push(p); while (ptr.s.length && p.t - ptr.s[0].t > 0.3) ptr.s.shift();
-  if (!st.tee.ready) { ptr.touched = false; return; }
-  const b = teeCell(), R = b.r * 1.4, far = Math.hypot(p.x - b.x, p.y - b.y) > R;
+  if (!P1.tee.ready) { ptr.touched = false; return; }
+  const b = teeCell(P1), R = b.r * 1.4, far = Math.hypot(p.x - b.x, p.y - b.y) > R;
   if (!ptr.touched && (!far || (prev && segNear(prev, p, b, R)))) ptr.touched = true;
   if (!ptr.touched || !(far || end)) return;
   ptr.touched = false;
   const v = trackerVelocity({ s: ptr.s }, p.t, 0.12, 8);
-  if (!v) { if (end) nudge('slow'); return; }
+  if (!v) { if (end) nudge(P1, 'slow'); return; }
   const sp = Math.hypot(v.vx, v.vy), speed = sp / GH, up = sp > 0 ? -v.vy / sp : 0;
-  if (speed >= 0.35 && up >= MIN_UP) { if (!TV) st.gauge = false; launch(speed, Math.atan2(v.vx, -v.vy)); } else nudge(v.vy > 0 ? 'down' : 'slow');
+  if (speed >= 0.35 && up >= MIN_UP) { if (!TV) st.gauge = false; launch(P1, speed, Math.atan2(v.vx, -v.vy)); } else nudge(P1, v.vy > 0 ? 'down' : 'slow');
 }
 canvas.addEventListener('pointerdown', (e) => {
   if (!TV) root.classList.remove('kbd');
-  if (st.placing) { ptr.down = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ } placeAt(e); return; }
+  if (st.placing) { ptr.down = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ } placeAt(e, true); return; }
   if (st.mode !== 'ptr' || st.paused) return;
   ptr.down = true; ptr.s = []; ptr.touched = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* sem captura */ }
@@ -1148,13 +1338,21 @@ canvas.addEventListener('pointercancel', () => { ptr.down = false; ptr.s = []; p
 
 /* ---------- geometria da tela ---------- */
 function refreshCamera() {
-  const c = st.cam = makeCamera(W, H, st.view.d, st.view.db, st.settings.hand, st.view.open, teeNow(), ZOOM), spot = SPOTS[st.spot];
-  const vel = solveLaunch(st.view.d, 0, AIM_BACK, spot.theta), p0 = project(c, 0, RELEASE_Y, -st.view.d);
-  const p1 = project(c, vel.vx * 0.05, RELEASE_Y + vel.vy * 0.05, -st.view.d + vel.vz * 0.05);
-  st.aimGeo = Math.atan2(p1.x - p0.x, -(p1.y - p0.y));   // direção, na tela, em que a bola sai rumo à cesta
-  st.guide = [];
-  const g = makeBall(st.view.d, vel);
-  for (let t = 0, n = 0; t < 2 && !g.done; t += STEP, n++) { stepBall(g, STEP, null); if (n % 14 === 13) { const p = project(c, g.x, g.y, g.z); st.guide.push({ x: p.x, y: p.y, r: Math.max(1.2, BALL_R * p.s * 0.2) }); } }
+  const duo = st.duo, d = st.view.d, spot = SPOTS[st.spot];
+  const c = st.cam = duo ? makeCamera(W, H, d, st.view.db, 'right', 1, { x: 0.5, y: DUO_Y }, ZOOM, true)
+    : makeCamera(W, H, d, st.view.db, st.settings.hand, st.view.open, teeNow(), ZOOM);
+  const PW = Math.min(W, H * 1.9), ox = (W - PW) / 2, perMeter = c.rb / BALL_R, tees = duoNow();
+  for (const p of st.P) {
+    // sozinho, a bola sai do eixo da quadra; com dois, cada bola sai do ponto da quadra que aparece no lugar dela na tela
+    if (duo) { p.bx = ox + PW * tees[p.i].x; p.by = H * tees[p.i].y; p.x0 = (p.bx - c.bx) / perMeter; p.y0 = RELEASE_Y - (p.by - c.by) / perMeter; }
+    else { p.bx = c.bx; p.by = c.by; p.x0 = 0; p.y0 = RELEASE_Y; }
+    const vel = solveLaunch(d, 0, AIM_BACK, spot.theta, p.x0, p.y0), p0 = project(c, p.x0, p.y0, -d);
+    const p1 = project(c, p.x0 + vel.vx * 0.05, p.y0 + vel.vy * 0.05, -d + vel.vz * 0.05);
+    p.aimGeo = Math.atan2(p1.x - p0.x, -(p1.y - p0.y));   // direção, na tela, em que a bola sai rumo à cesta
+    p.guide = [];
+    const g = makeBall(d, vel, p.x0, p.y0);
+    for (let t = 0, n = 0; t < 2 && !g.done; t += STEP, n++) { stepBall(g, STEP, null); if (n % 14 === 13) { const q = project(c, g.x, g.y, g.z); p.guide.push({ x: q.x, y: q.y, r: Math.max(1.2, BALL_R * q.s * 0.2) }); } }
+  }
   bgDirty = true;
 }
 function resize() {
@@ -1165,7 +1363,7 @@ function resize() {
   layerBg.width = canvas.width; layerBg.height = canvas.height;
   layerDots.width = W; layerDots.height = H;
   const gw = clamp(Math.round(GH * W / H), 36, 136);
-  if (gw !== GW) { GW = gw; S = createSensor(GW, GH); proc.width = GW; proc.height = GH; trackerReset(T); }
+  if (gw !== GW) { GW = gw; S = createSensor(GW, GH); proc.width = GW; proc.height = GH; for (const p of st.P) trackerReset(p.T); }
   ctxProc.imageSmoothingEnabled = true; ctxProc.imageSmoothingQuality = 'medium';
   scrim = ctx.createLinearGradient(0, 0, 0, H * 0.3);
   scrim.addColorStop(0, rgba(COL.night, 0.72)); scrim.addColorStop(1, rgba(COL.night, 0));
@@ -1316,8 +1514,8 @@ const SEAMS = (() => {   // as costuras da bola como curvas numa esfera, já inc
   ring((t) => [k, q * Math.cos(t), q * Math.sin(t)]); ring((t) => [-k, q * Math.cos(t), q * Math.sin(t)]);
   return curves;
 })();
-const BALL_LIGHT = mix(COL.heat, '#ffffff', 0.36), BALL_DARK = mix(COL.heat, COL.night, 0.5);
-function ballSprite(x, y, r, spin, hot, alpha) {
+function ballSprite(x, y, r, spin, hot, alpha, tint) {
+  const paint = TINT[tint || 0];
   ctx.save(); ctx.globalAlpha = alpha;
   if (hot) {
     const glow = ctx.createRadialGradient(x, y, r * 0.7, x, y, r * 2.2);
@@ -1325,7 +1523,7 @@ function ballSprite(x, y, r, spin, hot, alpha) {
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, r * 2.2, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
   }
   const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.08, x, y, r);
-  grad.addColorStop(0, BALL_LIGHT); grad.addColorStop(0.55, COL.heat); grad.addColorStop(1, BALL_DARK);
+  grad.addColorStop(0, paint.light); grad.addColorStop(0.55, paint.body); grad.addColorStop(1, paint.dark);
   ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
   if (r > 4) {
     const cs = Math.cos(spin), sn = Math.sin(spin);
@@ -1347,7 +1545,7 @@ function ballSprite(x, y, r, spin, hot, alpha) {
 function drawBall(b) {
   const p = project(st.cam, b.x, b.y, b.z); if (p.D < 0.4) return;
   const r = BALL_R * p.s; if (p.x < -r * 2 || p.x > W + r * 2 || p.y > H + r * 2 || p.y < -H) return;
-  ballSprite(p.x, p.y, r, b.spin, b.meta.hot, b.fade);
+  ballSprite(p.x, p.y, r, b.spin, b.meta.hot, b.fade, b.meta.tint);
 }
 function drawShadow(b, baseY) {
   if (b.z >= WALL_Z || b.z - st.cam.cz < 0.6) return;
@@ -1367,45 +1565,57 @@ function drawGauge(c) {   // barra de força ao lado da bola: a faixa clara é a
   ctx.fillStyle = COL.ember; ctx.fillRect(x - w / 2, y0 - h * (GAUGE_ZERO + half), w, h * half * 2);
   ctx.fillStyle = COL.chalk; ctx.fillRect(x - w * 1.1, y0 - h * gaugeP() - 3, w * 2.2, 6);
 }
-function drawTee() {
-  const t = st.tee, c = st.cam, placing = !!st.placing;
-  if (!t.ready && !placing) return;
+function teeLabel(p) {   // com dois jogadores, o nome de cada um embaixo da sua bola enquanto eles se ajeitam
+  const c = st.cam, size = Math.max(12, Math.round(c.rb * 0.42));
+  ctx.font = `800 ${size}px ${FONT_BODY}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size * 0.3); ctx.strokeStyle = rgba(COL.night, 0.85);
+  const text = NAME[p.i].toUpperCase(), y = p.by + c.rb * 1.68;
+  ctx.strokeText(text, p.bx, y); ctx.fillStyle = TINT[p.i].text; ctx.fillText(text, p.bx, y);
+}
+function drawTee(p) {
+  const t = p.tee, c = st.cam, pl = st.placing, tint = st.duo ? p.i : 0, bx = p.bx, by = p.by;
+  if (!t.ready && !pl) return;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  if (placing) {   // escolhendo o lugar da bola: quatro setas em volta dela
-    ctx.lineWidth = Math.max(2, c.rb * 0.1);
-    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; chevron(c.bx + Math.sin(a) * c.rb * 2.2, c.by - Math.cos(a) * c.rb * 2.2, a, c.rb * 0.4, rgba(COL.ember, 0.9)); }
-    ctx.lineWidth = Math.max(2, c.rb * 0.07); ctx.setLineDash([c.rb * 0.22, c.rb * 0.2]); ctx.strokeStyle = rgba(COL.ember, 0.8);
-    ctx.beginPath(); ctx.arc(c.bx, c.by, c.rb * 1.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ballSprite(c.bx, c.by, c.rb, 0.4, false, 1);
+  if (pl) {   // escolhendo o lugar da bola: quatro setas em volta dela (com duas bolas, só na que está sendo movida)
+    const mine = !pl.duo || pl.who === p.i;
+    if (mine) {
+      ctx.lineWidth = Math.max(2, c.rb * 0.1);
+      for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; chevron(bx + Math.sin(a) * c.rb * 2.2, by - Math.cos(a) * c.rb * 2.2, a, c.rb * 0.4, rgba(COL.ember, 0.9)); }
+      ctx.lineWidth = Math.max(2, c.rb * 0.07); ctx.setLineDash([c.rb * 0.22, c.rb * 0.2]); ctx.strokeStyle = rgba(COL.ember, 0.8);
+      ctx.beginPath(); ctx.arc(bx, by, c.rb * 1.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ballSprite(bx, by, c.rb, 0.4, false, mine ? 1 : 0.4, tint);
+    if (pl.duo && mine) teeLabel(p);
     return;
   }
   const pop = clamp((st.clock - t.born) / 0.2, 0, 1), grow = 1 - Math.pow(1 - pop, 3), r = c.rb * (0.55 + 0.45 * grow);
-  const y = c.by + Math.sin(st.clock * 2.4) * c.rb * 0.04 + t.wobble * Math.sin(st.clock * 42) * c.rb * 0.1;
+  const y = by + Math.sin(st.clock * 2.4 + p.i * 1.3) * c.rb * 0.04 + t.wobble * Math.sin(st.clock * 42) * c.rb * 0.1;
   const live = st.phase === 'warmup' || st.phase === 'ready' || st.phase === 'playing', gauge = live && st.mode === 'ptr' && st.gauge;
   if (live && st.phase !== 'playing') {   // trajetória de referência, só até o relógio partir
     ctx.fillStyle = rgba(COL.chalk, 0.34);
-    for (const q of st.guide) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill(); }
+    for (const q of p.guide) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, TAU); ctx.fill(); }
   }
-  if (live && st.shots < 3 && !gauge) {   // setas do gesto, enquanto a pessoa está aprendendo
-    const a = st.aimGeo * 0.5, dx = Math.sin(a), dy = -Math.cos(a), ph = reduceMotion.matches ? 0.5 : (st.clock * 1.2) % 1;
+  if (live && p.shots < 3 && !gauge) {   // setas do gesto, enquanto a pessoa está aprendendo
+    const a = p.aimGeo * 0.5, dx = Math.sin(a), dy = -Math.cos(a), ph = reduceMotion.matches ? 0.5 : (st.clock * 1.2) % 1;
     ctx.lineWidth = Math.max(2, c.rb * 0.1);
-    for (let i = 0; i < 3; i++) { const k = (i + ph) / 3, s = 3.5 - k * 1.9; chevron(c.bx - dx * s * c.rb, c.by - dy * s * c.rb, a, c.rb * 0.42, rgba(COL.ember, 0.85 * Math.sin(k * Math.PI))); }
+    for (let i = 0; i < 3; i++) { const k = (i + ph) / 3, s = 3.5 - k * 1.9; chevron(bx - dx * s * c.rb, by - dy * s * c.rb, a, c.rb * 0.42, rgba(COL.ember, 0.85 * Math.sin(k * Math.PI))); }
   }
   ctx.lineWidth = Math.max(2, c.rb * 0.07);
   if (t.armed || st.phase === 'attract') { ctx.setLineDash([]); ctx.strokeStyle = rgba(COL.ember, st.phase === 'attract' ? 0.5 : 0.6 + 0.3 * Math.sin(st.clock * 5)); }
   else { ctx.setLineDash([c.rb * 0.22, c.rb * 0.2]); ctx.strokeStyle = rgba(COL.chalk, 0.5); }
-  ctx.beginPath(); ctx.arc(c.bx, c.by, c.rb * 1.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-  ballSprite(c.bx, y, r, st.clock * 0.7, st.streak >= 3 && st.phase === 'playing', 1);
+  ctx.beginPath(); ctx.arc(bx, by, c.rb * 1.42, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  ballSprite(bx, y, r, st.clock * 0.7, p.streak >= 3 && st.phase === 'playing', 1, tint);
+  if (st.duo && st.phase === 'warmup') teeLabel(p);
   if (gauge) drawGauge(c);
 }
 function drawFx() {
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.textBaseline = 'middle';
   for (const f of st.fx) {
     const k = f.life / f.max;
     if (f.kind === 'spark') { ctx.globalAlpha = 1 - k; ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (1 - k * 0.5), 0, TAU); ctx.fill(); }
     else {
       ctx.globalAlpha = k < 0.12 ? k / 0.12 : k > 0.7 ? (1 - k) / 0.3 : 1;
-      ctx.font = `900 ${Math.round(f.size)}px ${FONT_DISPLAY}`;
+      ctx.font = `900 ${Math.round(f.size)}px ${FONT_DISPLAY}`; ctx.textAlign = f.align || 'center';
       ctx.lineWidth = Math.max(3, f.size * 0.16); ctx.lineJoin = 'round'; ctx.strokeStyle = rgba(COL.night, 0.9); ctx.strokeText(f.text, f.x, f.y - k * 34);
       ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y - k * 34);
     }
@@ -1427,7 +1637,8 @@ function render() {
   for (const b of mid) drawBall(b);
   drawNet(true, s); drawRim(true, s);
   front.sort((p, q) => q.z - p.z); for (const b of front) drawBall(b);
-  drawTee(); drawFx();
+  for (const p of players()) drawTee(p);
+  drawFx();
 }
 
 /* ---------- atualização ---------- */
@@ -1446,22 +1657,38 @@ function update(dt) {
 
   st.clock += dt; st.gaugeT += dt;
   if (st.hintUntil && st.clock >= st.hintUntil) { st.hintUntil = 0; $('coach').textContent = st.coachBase; }
-  const tee = st.tee, teePhase = st.phase === 'attract' || st.phase === 'warmup' || st.phase === 'ready' || st.phase === 'playing';
-  if (!tee.ready && tee.at >= 0 && st.clock >= tee.at && teePhase && v.d === spot.d && v.open === open) {
-    tee.ready = true; tee.born = st.clock; tee.armed = st.mode !== 'cam'; tee.wobble = 0; trackerReset(T); ptr.touched = false; st.idleHintAt = st.clock + 3; st.stillAt = st.clock + 10;
+  const teePhase = st.phase === 'attract' || st.phase === 'warmup' || st.phase === 'ready' || st.phase === 'playing', cam = st.mode === 'cam', duo = st.duo;
+  const tee = P1.tee;   // a bola do primeiro jogador: é a da demonstração e a que diz se a câmera já está em uso
+  for (const p of players()) {
+    const t = p.tee;
+    if (!t.ready && t.at >= 0 && st.clock >= t.at && teePhase && v.d === spot.d && v.open === open) {
+      t.ready = true; t.born = st.clock; t.armed = !cam; t.wobble = 0; trackerReset(p.T); if (p === P1) ptr.touched = false; p.idleHintAt = st.clock + 3; p.stillAt = st.clock + 10;
+    }
+    t.wobble *= Math.exp(-dt * 6);
+    if (t.ready && cam && !t.armed && teePhase && st.clock > p.idleHintAt) { p.idleHintAt = st.clock + 6; hint(duo ? `${NAME[p.i]}: a bola arma quando nada se mexe em volta dela.` : 'A bola arma quando nada se mexe em volta dela.', 2.6); }
+    if (t.ready && cam && t.armed && st.phase !== 'playing' && st.clock > p.stillAt && !(duo && warmed(p))) {
+      p.stillAt = st.clock + 12;
+      hint(duo ? `${NAME[p.i]}: não vejo a sua mão na bola. Se ela estiver longe, aperte ${TV ? 'Voltar' : 'Esc'} e escolha "Posicionar as bolas".` : 'Não vejo movimento na bola. Acenda mais luz ou aumente a sensibilidade em Ajustes.', duo ? 5 : 4);
+    }
   }
-  tee.wobble *= Math.exp(-dt * 6);
-  if (tee.ready && st.mode === 'cam' && !tee.armed && teePhase && st.clock > st.idleHintAt) { st.idleHintAt = st.clock + 6; hint('A bola arma quando nada se mexe em volta dela.', 2.6); }
-  if (tee.ready && st.mode === 'cam' && !dimTold && camFrames > 75 && (S.mid < 45 || camDt > 0.055)) {   // imagem escura ou câmera lenta: um aviso só, a cada vez que a câmera liga
-    dimTold = true; hint('Pouca luz para a câmera. Uma luz acesa na sua frente ajuda o jogo a ver a sua mão.', 5);
+  if (tee.ready && cam && !dimTold && camFrames > 75 && (S.mid < 45 || camDt > 0.055)) {   // imagem escura ou câmera lenta: um aviso só, a cada vez que a câmera liga
+    dimTold = true; hint(duo ? 'Pouca luz para a câmera. Uma luz acesa na frente de vocês ajuda o jogo a ver as mãos.' : 'Pouca luz para a câmera. Uma luz acesa na sua frente ajuda o jogo a ver a sua mão.', 5);
   }
-  if (tee.ready && st.mode === 'cam' && tee.armed && st.phase !== 'playing' && st.clock > st.stillAt) { st.stillAt = st.clock + 12; hint('Não vejo movimento na bola. Acenda mais luz ou aumente a sensibilidade em Ajustes.', 4); }
+  if (st.count && st.phase === 'ready' && st.clock >= st.count.at) {   // partida de dois: três, dois, um, valendo
+    const k = st.count;
+    if (k.n > 0) { bigText(String(k.n)); sfx('tick'); k.n--; k.at = st.clock + 0.8; }
+    else { st.count = null; bigText('VALENDO!'); sfx('score'); st.phase = 'playing'; phaseChanged(); teeSpawn(0); }
+  }
 
   if (st.phase === 'playing') {
     const before = Math.ceil(st.time); st.time -= dt;
     const after = Math.ceil(Math.max(0, st.time));
     if (after !== before) { showClock(); if (after > 0 && after <= 5) sfx('tick'); }
-    if (st.time <= 0) { st.time = 0; st.phase = 'ending'; st.hintUntil = 0; tee.ready = false; tee.at = -1; st.endAt = st.clock + 4; st.overAt = 0; sfx('buzzer'); phaseChanged(); }
+    if (st.time <= 0) { st.time = 0; st.phase = 'ending'; st.hintUntil = 0; teeHold(); st.endAt = st.clock + 4; st.overAt = 0; sfx('buzzer'); phaseChanged(); }
+    else if (duo) {   // com dois, os dois recuam juntos: um terço do relógio em cada posição de arremesso
+      const n = Math.min(SPOTS.length - 1, Math.floor((ROUND - st.time) / DUO_SPAN));
+      if (n !== st.spot) { st.spot = n; showSpot(); teeSpawn(0.6); const s = SPOTS[n]; hint(s.pts > 2 ? `${s.name}, ${s.far}: vale ${s.pts}. Mais força ainda.` : `${s.name}, ${s.far}. Mais força no gesto.`, 2.8); }
+    }
   }
   if (st.phase === 'ending') {
     const flying = st.balls.some((b) => !b.done);
@@ -1477,7 +1704,7 @@ function update(dt) {
   for (const b of st.balls) {
     b.spin += b.spinRate * dt;
     if (!b.done && b.age > 5) { b.done = true; missed(b); }
-    if ((b.done && st.clock > b.doneAt + 1.7) || b.age > 7) b.fade -= dt / 0.35;
+    if ((b.done && st.clock > b.doneAt + (duo ? 1.1 : 1.7)) || b.age > 7) b.fade -= dt / 0.35;   // com dois há o dobro de bolas: elas saem de cena mais cedo
     if (b.meta.hot && !b.done && !reduceMotion.matches && st.q < 2 && Math.random() < dt * 40) {
       const p = project(st.cam, b.x, b.y, b.z);
       st.fx.push({ kind: 'spark', color: Math.random() < 0.5 ? COL.ember : COL.heat, x: p.x + (Math.random() - 0.5) * BALL_R * p.s, y: p.y, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 40, life: 0, max: 0.35, r: Math.max(1.5, BALL_R * p.s * 0.22) });
@@ -1496,9 +1723,9 @@ function update(dt) {
     const d = st.demo, c = st.cam; d.t += dt;
     if (tee.ready && d.swipeAt < 0 && d.t > d.next) { d.swipeAt = st.clock; d.fired = false; }
     if (d.swipeAt >= 0) {
-      const k = (st.clock - d.swipeAt) / 0.36, sdist = -2.9 + k * 5.2, a = st.aimGeo * 0.7, dx = Math.sin(a), dy = -Math.cos(a);
-      stamp((c.bx + dx * sdist * c.rb) / W * GW, (c.by + dy * sdist * c.rb) / H * GH, c.rb / H * GH * 1.15, 1);
-      if (!d.fired && sdist >= -0.9 && tee.ready) { d.fired = true; launch(0, 0, { u: 0, a: 0, ex: gauss() * 0.04, ez: gauss() * 0.045 }); }
+      const k = (st.clock - d.swipeAt) / 0.36, sdist = -2.9 + k * 5.2, a = P1.aimGeo * 0.7, dx = Math.sin(a), dy = -Math.cos(a);
+      stamp((P1.bx + dx * sdist * c.rb) / W * GW, (P1.by + dy * sdist * c.rb) / H * GH, c.rb / H * GH * 1.15, 1);
+      if (!d.fired && sdist >= -0.9 && tee.ready) { d.fired = true; launch(P1, 0, 0, { u: 0, a: 0, ex: gauss() * 0.04, ez: gauss() * 0.045 }); }
       if (k >= 1) { d.swipeAt = -1; d.t = 0; d.next = 1.5 + Math.random() * 0.9; }
     }
   }
@@ -1524,14 +1751,24 @@ function adopt(data) {
     if (Number.isInteger(s.sens) && s.sens >= 1 && s.sens <= 5) st.settings.sens = s.sens;
     if (typeof s.sound === 'boolean') st.settings.sound = s.sound;
     if (s.tee && Number.isFinite(s.tee.x) && Number.isFinite(s.tee.y)) st.settings.tee = { x: clamp(s.tee.x, 0.1, 0.9), y: clamp(s.tee.y, TEE_MIN_Y, TEE_MAX_Y) };
+    if (Array.isArray(s.duo) && s.duo.length === 2 && s.duo.every((t) => t && Number.isFinite(t.x) && Number.isFinite(t.y))) {   // as duas bolas do modo de dois jogadores
+      const cur = s.duo.map((t) => ({ x: t.x, y: t.y })); duoClamp(cur, 0); duoClamp(cur, 1); st.settings.duo = cur;
+    }
   }
 }
 function toggleSound() { st.settings.sound = !st.settings.sound; if (st.settings.sound) audioInit(); applySettings(); save(); }
-$('btn-cam').addEventListener('click', () => {
-  audioInit();
+function askCamera(duo) {   // "Ligar a câmera" (um jogador) e "Dois jogadores" pedem a mesma câmera
+  audioInit(); st.wantDuo = !!duo;
+  try { if (duo) localStorage.setItem(DUO_ASK, String(Date.now())); else localStorage.removeItem(DUO_ASK); } catch (e) { /* sem armazenamento */ }
   if (appCall('precisaReabrir') === true) { appCall('reiniciar', true); return; }   // depois de uma busca sem câmera, o app reabre e procura do zero
   startCamera();
-});
+}
+$('btn-cam').addEventListener('click', () => askCamera(false));
+$('btn-duo').addEventListener('click', () => askCamera(true));
+$('btn-pair').addEventListener('click', () => { audioInit(); setDuo(true); beginWarmup('cam'); });   // no fim de uma partida: chama mais um
+$('btn-solo').addEventListener('click', () => { audioInit(); setDuo(false); beginWarmup('cam'); });
+$('btn-again2').addEventListener('click', () => { audioInit(); startRound(); });
+$('btn-rewarm2').addEventListener('click', () => { audioInit(); beginWarmup('cam'); });
 $('btn-diag').addEventListener('click', openDiag);
 $('btn-diag2').addEventListener('click', openDiag);
 $('btn-diag-close').addEventListener('click', closeDiag);
@@ -1632,7 +1869,10 @@ function start(saved) {
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { bgDirty = true; });   // fonte que chega depois redesenha o fundo
   appLog('pronto, tela ' + innerWidth + 'x' + innerHeight + ' @' + (window.devicePixelRatio || 1));
   requestAnimationFrame(loop);
-  if (appCall('ligarAoAbrir') === true) { audioInit(); startCamera(); }   // o app foi reaberto só para procurar a câmera de novo
+  if (appCall('ligarAoAbrir') === true) {   // o app foi reaberto só para procurar a câmera de novo; se o pedido era de dois jogadores, continua sendo
+    try { st.wantDuo = Date.now() - Number(localStorage.getItem(DUO_ASK) || 0) < 120000; } catch (e) { st.wantDuo = false; }
+    audioInit(); startCamera();
+  }
 }
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ best: st.best, settings: st.settings, askedCam: st.askedCam }));

@@ -38,6 +38,17 @@ Para atualizar, instale o APK novo por cima do antigo. O recorde fica guardado.
 - **Voltar** no controle: pausa, posição da bola e ajustes (mão direita ou esquerda, sensibilidade, som). Na tela inicial, Voltar fecha o jogo.
 - **Sem câmera:** "Jogar com o controle remoto". Aperte OK quando o marcador de força estiver na faixa clara.
 
+## Dois jogadores
+
+Na tela inicial, escolha **Dois jogadores**. A cesta vai para o meio da tela e aparecem duas bolas: a laranja, do jogador 1,
+à esquerda, e a verde-água, do jogador 2, à direita. Cada um fica diante da sua, lado a lado, com a bola ao alcance da mão.
+
+- **Aquecimento:** cada um faz três arremessos de teste na sua bola, e o jogo mede a força do gesto de cada um em separado. Quem termina primeiro continua treinando enquanto espera.
+- **Valendo:** contagem de 3 a 1 e o relógio de 60 segundos parte para os dois. A distância muda pelo relógio: 20 segundos no lance livre, 20 na meia distância e 20 nos três pontos. Cada um tem o seu placar e a sua "mão quente", e as bolas de um não esbarram nas do outro.
+- **Fim de jogo:** vence quem fez mais pontos. "Revanche" começa outra partida sem refazer o aquecimento, e as vitórias vão sendo somadas.
+- **Bola longe da mão:** Voltar > Posicionar as bolas. As setas movem a bola do jogador 1; OK confirma e passa para a do jogador 2. Cada bola pode ficar numa altura, o que ajuda quando um adulto joga com uma criança.
+- No fim de uma partida com a câmera, "Dois jogadores" e "Um jogador" trocam de modo sem desligar a câmera.
+
 Fique a uns 2 ou 3 metros da TV, sem gente passando atrás de você. O jogo enxerga a mão mesmo com pouca luz,
 mas uma luz acesa na sua frente (e não atrás de você) deixa a câmera mais nítida e o gesto mais fácil de medir.
 
@@ -79,14 +90,14 @@ Isso vale também quando é o app que lê a câmera: cada quadro vira uma grade 
 
 | Caminho | O que é |
 | --- | --- |
-| `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. O sensor compara cada quadro com uma cena de referência que acompanha a imagem com 0,2 s de atraso, com limiar proporcional ao ruído da câmera, para enxergar uma mão pequena, longe e com pouca luz. |
+| `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. O sensor compara cada quadro com uma cena de referência que acompanha a imagem com 0,2 s de atraso, com limiar proporcional ao ruído da câmera, para enxergar uma mão pequena, longe e com pouca luz. Com dois jogadores, a mesma imagem alimenta um rastreador de gesto por bola. |
 | `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. |
 | `app/src/main/java/app/maoquente/tv/CameraNativa.java` | Lê a câmera pelo Android (Camera2, com a API antiga de reserva) quando a página não a enxerga, e reduz cada quadro para a grade do jogo. |
 | `app/src/main/java/app/maoquente/tv/Diagnostico.java` | Monta o texto da tela de diagnóstico da câmera. Só lê informações do aparelho. |
 | `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
 | `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
 | `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
-| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera, força a câmera lida pelo app por cada caminho e guarda fotos da tela. |
+| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera, força a câmera lida pelo app por cada caminho, abre o modo de dois jogadores e guarda fotos da tela. |
 | `.github/workflows/apk.yml` | A receita que o GitHub segue para compilar, publicar e testar. |
 
 As fotos e o registro do teste mais recente ficam na branch [`teste-emulador`](../../tree/teste-emulador) do repositório

@@ -35,7 +35,8 @@ confere 90 "pronto, tela" 0 "o jogo abre dentro do app"
 sleep 3
 foto 1-inicio
 
-# Controle remoto: uma seta para baixo chega em "Jogar com o controle remoto"; OK confirma.
+# Controle remoto: duas setas para baixo chegam em "Jogar com o controle remoto" (a primeira para em "Dois jogadores"); OK confirma.
+tecla KEYCODE_DPAD_DOWN
 tecla KEYCODE_DPAD_DOWN
 tecla KEYCODE_DPAD_CENTER 2
 confere 10 "fase ready, modo ptr" 0 "o OK do controle escolhe o modo sem câmera"
@@ -134,6 +135,25 @@ for caminho in 2 1 3; do
   grep -o 'câmera pelo app em .*' "$OUT/registro.txt" | tail -n 1 | sed 's/^/   depois: /'
   n=$((n + 1))
 done
+
+# Dois jogadores: com câmera no emulador, a segunda opção da tela inicial liga a câmera e abre o aquecimento de dois.
+if [ "$camera_do_emulador" = 1 ]; then
+  adb shell am force-stop "$APP"
+  prontos=$(conta "pronto, tela")
+  duplas=$(conta "fase warmup, modo cam, dois jogadores")
+  adb shell am start -W -n "$APP/.MainActivity" > /dev/null
+  espera 60 "pronto, tela" "$prontos" || true
+  sleep 3
+  tecla KEYCODE_DPAD_DOWN
+  tecla KEYCODE_DPAD_CENTER 2
+  confere 30 "fase warmup, modo cam, dois jogadores" "$duplas" "a opção \"Dois jogadores\" liga a câmera e abre o aquecimento de dois"
+  sleep 4
+  foto 13-dois-jogadores
+  tecla KEYCODE_BACK 1.5
+  foto 14-dois-jogadores-pausa
+else
+  echo "::notice::Sem câmera no emulador: o modo de dois jogadores não foi aberto aqui"
+fi
 
 adb logcat -d > "$OUT/registro-completo.txt" 2>/dev/null || true
 registro
