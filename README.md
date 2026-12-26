@@ -38,7 +38,17 @@ Para atualizar, instale o APK novo por cima do antigo. O recorde fica guardado.
 - **Voltar** no controle: pausa, posição da bola e ajustes (mão direita ou esquerda, sensibilidade, som). Na tela inicial, Voltar fecha o jogo.
 - **Sem câmera:** "Jogar com o controle remoto". Aperte OK quando o marcador de força estiver na faixa clara.
 
-Fique a uns 2 ou 3 metros da TV, num lugar iluminado, e sem gente passando atrás de você.
+Fique a uns 2 ou 3 metros da TV, sem gente passando atrás de você. O jogo enxerga a mão mesmo com pouca luz,
+mas uma luz acesa na sua frente (e não atrás de você) deixa a câmera mais nítida e o gesto mais fácil de medir.
+
+## Se o gesto não for percebido
+
+- Ponha a bola num lugar da imagem onde nada mais se mexe: Voltar > Posicionar a bola.
+- Passe a mão (ou o antebraço) por cima da bola, de baixo para cima, num gesto só. Na TV o que conta é o ritmo e a força do gesto; a direção quase não pesa.
+- Em Voltar > Ajustes, aumente a sensibilidade ao movimento.
+- O **Diagnóstico da câmera** (Voltar > Ajustes) tem a linha "Sensor", com os quadros por segundo da câmera, o brilho da imagem
+  (escuro, meio e claro, de 0 a 255), o ruído e o limiar de movimento. Câmera abaixo de 20 quadros por segundo ou brilho do meio
+  abaixo de 45 querem dizer sala escura demais para ela.
 
 ## Se a câmera não ligar
 
@@ -69,7 +79,7 @@ Isso vale também quando é o app que lê a câmera: cada quadro vira uma grade 
 
 | Caminho | O que é |
 | --- | --- |
-| `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. |
+| `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. O sensor compara cada quadro com uma cena de referência que acompanha a imagem com 0,2 s de atraso, com limiar proporcional ao ruído da câmera, para enxergar uma mão pequena, longe e com pouca luz. |
 | `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. |
 | `app/src/main/java/app/maoquente/tv/CameraNativa.java` | Lê a câmera pelo Android (Camera2, com a API antiga de reserva) quando a página não a enxerga, e reduz cada quadro para a grade do jogo. |
 | `app/src/main/java/app/maoquente/tv/Diagnostico.java` | Monta o texto da tela de diagnóstico da câmera. Só lê informações do aparelho. |

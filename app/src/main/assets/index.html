@@ -253,15 +253,24 @@ const SPOTS = [
 
 function createSensor(gw, gh) {
   const n = gw * gh;
-  return { gw, gh, n, luma: new Uint8Array(n), prev: new Uint8Array(n), a: new Uint16Array(n), b: new Uint16Array(n),
-    diff: new Uint8Array(n), heat: new Float32Array(n), hist: new Uint32Array(256), rows: new Uint16Array(gh),
-    primed: false, mean: 0, noise: 1.5, thr: 14, moving: 0, lo: 0, hi: 255 };
+  return { gw, gh, n, luma: new Uint8Array(n), ref: new Float32Array(n), a: new Uint16Array(n), b: new Uint16Array(n),
+    diff: new Uint8Array(n), mark: new Uint8Array(n), on: new Uint8Array(n), local: new Float32Array(n), heat: new Float32Array(n), hist: new Uint32Array(256), rows: new Uint16Array(gh),
+    primed: false, refMean: 0, frames: 0, noise: 1.5, thr: 14, moving: 0, lo: 0, hi: 255, mid: 128 };
 }
 
-// recebe um quadro RGBA já reduzido à grade; calcula brilho suavizado, diferença para o quadro anterior e o "calor"
-function sensorIngest(S, rgba, sens) {
-  const { gw, gh, n, a, b, luma, prev, diff, heat, hist } = S;
-  prev.set(luma);
+// quantil de um histograma de inteiros, interpolado dentro da faixa (o ruído costuma ficar entre 0 e 3)
+function histQuantile(hist, target) {
+  let acc = 0;
+  for (let v = 0; v < 256; v++) { const h = hist[v]; if (acc + h >= target) return h ? v - 0.5 + (target - acc) / h : v; acc += h; }
+  return 255;
+}
+
+// Recebe um quadro RGBA já reduzido à grade e marca em S.on os pontos onde algo se mexeu.
+// A comparação é com uma "cena de referência" que acompanha a imagem com uns 0,2 s de atraso: assim uma mão pequena,
+// longe da câmera ou devagar aparece inteira, e não só as bordas que mudaram de um quadro para o outro.
+// O limiar segue o ruído da câmera (3,8 desvios), sem piso alto: numa sala escura o contraste da mão é de poucos níveis.
+function sensorIngest(S, rgba, sens, dt) {
+  const { gw, gh, n, a, b, luma, ref, diff, mark, on, heat, hist } = S;
   for (let i = 0, p = 0; i < n; i++, p += 4) a[i] = (rgba[p] * 77 + rgba[p + 1] * 150 + rgba[p + 2] * 29) >> 8;
   for (let y = 0; y < gh; y++) {
     const r = y * gw;
@@ -273,20 +282,53 @@ function sensorIngest(S, rgba, sens) {
     for (let x = 0; x < gw; x++) { const v = ((b[ru + x] + b[r + x] + b[rd + x]) * 7282) >> 16; luma[r + x] = v; sum += v; }
   }
   const mean = sum / n;
-  if (!S.primed) { S.primed = true; S.mean = mean; diff.fill(0); S.moving = 0; return; }
-  const dm = Math.round(mean - S.mean); S.mean = mean;   // desconta mudanças globais de exposição
+  if (!S.primed) { S.primed = true; for (let i = 0; i < n; i++) ref[i] = luma[i]; S.refMean = mean; S.frames = 0; diff.fill(0); on.fill(0); S.local.fill(0); S.moving = 0; return; }
+  const step = dt > 0.005 ? (dt < 0.5 ? dt : 0.5) : 1 / 30, k = 1 - Math.exp(-step / 0.2);
+  // a luz da sala muda (a própria TV ilumina quem joga, e a câmera refaz a exposição): antes de comparar,
+  // a referência é ajustada ao quadro novo por ganho e deslocamento
+  let g = 1; const rm = S.refMean;
+  { let srr = 0, srl = 0; for (let i = 0; i < n; i++) { const r = ref[i] - rm; srr += r * r; srl += r * (luma[i] - mean); }
+    if (srr > n * 4) { g = srl / srr; g = g < 0.75 ? 0.75 : g > 1.33 ? 1.33 : g; } }   // cena sem textura nenhuma: fica só o deslocamento
+  const off = mean - g * rm;
   hist.fill(0);
-  for (let i = 0; i < n; i++) { let d = luma[i] - prev[i] - dm; if (d < 0) d = -d; if (d > 255) d = 255; diff[i] = d; hist[d]++; }
-  let acc = 0, med = 0; const half = n >> 1;
-  for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= half) { med = v; break; } }
-  S.noise += (Math.min(med, 12) - S.noise) * 0.08;       // o limiar acompanha o ruído da câmera
-  const thr = Math.max(9, Math.min(70, (S.noise * 3.5 + 10) * sens));
-  S.thr = thr;
-  let moving = 0;
   for (let i = 0; i < n; i++) {
-    const d = diff[i]; let h = heat[i] * 0.8;
-    if (d > thr) { moving++; const k = 0.4 + (d - thr) / 60; if (k > h) h = k > 1 ? 1 : k; }
-    heat[i] = h;
+    const l = luma[i], r = ref[i]; let d = l - (g * r + off); if (d < 0) d = -d;
+    const q = d > 254.5 ? 255 : (d + 0.5) | 0; diff[i] = q; hist[q]++;
+    ref[i] = r + (l - r) * k;
+  }
+  S.refMean = rm + (mean - rm) * k;
+  // ruído = mediana das diferenças, medida de preferência com a cena parada (um braço grande em movimento não sobe o limiar)
+  const nz = Math.min(12, Math.max(0.3, histQuantile(hist, n * 0.5)));
+  S.noise += (nz - S.noise) * (S.moving < 0.004 || S.frames < 20 ? 0.08 : 0.01); S.frames++;
+  const thr = Math.min(70, Math.max(4, S.noise * 5.63) * sens);   // 5,63 x mediana = 3,8 desvios
+  S.thr = thr;
+  // Cada ponto guarda também o seu próprio nível de cintilação (média lenta das diferenças, sem deixar um movimento passageiro contar):
+  // onde a imagem pisca mais que o resto (borda de compressão, luzinha, reflexo), o limiar sobe só ali e a bola consegue armar.
+  const local = S.local, kl = 4.76 * sens;   // 4,76 x média = os mesmos 3,8 desvios
+  const kn = Math.max(1 - Math.exp(-step / 4), 1 / (S.frames + 2));   // nos primeiros segundos é uma média corrida: acerta o nível depressa
+  if (S.frames < 1) { const seed = S.noise * 1.18; for (let i = 0; i < n; i++) local[i] = seed; }
+  for (let i = 0; i < n; i++) {
+    const d = diff[i], m = local[i], cap = 1.5 * m + 0.5, t = Math.max(thr, m * kl);
+    local[i] = m + ((d < cap ? d : cap) - m) * kn;
+    mark[i] = d > t ? 2 : d > t * 0.6 ? 1 : 0;
+  }
+  // ponto forte vale se tiver pelo menos 2 vizinhos marcados; ponto fraco vale se encostar em 3 fortes (a borda esmaecida da mão)
+  let moving = 0;
+  for (let y = 0; y < gh; y++) {
+    const r = y * gw, ya = y > 0 ? -1 : 0, yb = y < gh - 1 ? 1 : 0;
+    for (let x = 0; x < gw; x++) {
+      const i = r + x, m = mark[i]; let h = heat[i] * 0.8, act = 0;
+      if (m) {
+        let c = 0, strong = 0; const xa = x > 0 ? -1 : 0, xb = x < gw - 1 ? 1 : 0;
+        for (let yy = ya; yy <= yb; yy++) for (let xx = xa; xx <= xb; xx++) {
+          if (!yy && !xx) continue; const q = mark[i + yy * gw + xx]; if (q) { c++; if (q === 2) strong++; }
+        }
+        act = m === 2 ? (c >= 2 ? 1 : 0) : (strong >= 3 ? 1 : 0);
+      }
+      on[i] = act;
+      if (act) { moving++; const d = diff[i], kk = 0.4 + (d > thr ? d - thr : 0) / 60; if (kk > h) h = kk > 1 ? 1 : kk; }
+      heat[i] = h;
+    }
   }
   S.moving = moving / n;
 }
@@ -294,76 +336,100 @@ function sensorIngest(S, rgba, sens) {
 function sensorLevels(S) {
   const { n, luma, hist } = S; hist.fill(0);
   for (let i = 0; i < n; i++) hist[luma[i]]++;
-  let acc = 0, lo = 0, hi = 255; const a = n * 0.04, b = n * 0.97;
+  let acc = 0, lo = 0, hi = 255, mid = 128; const a = n * 0.04, b = n * 0.97, c = n * 0.5;
   for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= a) { lo = v; break; } }
+  acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= c) { mid = v; break; } }
   acc = 0; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= b) { hi = v; break; } }
+  S.mid += (mid - S.mid) * 0.3;   // brilho típico da imagem: diz se a sala está escura para a câmera
   if (hi - lo < 40) { const m = (hi + lo) / 2; lo = m - 20; hi = m + 20; }
   S.lo += (lo - S.lo) * 0.3; S.hi += (hi - S.hi) * 0.3;
 }
 
-// ponta de cima da região em movimento dentro da faixa: num arremesso, é a mão
+// Ponta da mão dentro da faixa: a borda de cima da região em movimento. É a primeira de três linhas seguidas com
+// pelo menos 2 pontos cada (6 no total): não depende do rastro que vem atrás da mão, e pontos soltos acima dela não enganam.
 function sensorTip(S, x0, x1, y0, y1, slab) {
-  const { gw, diff, thr, rows } = S;
-  let total = 0;
-  for (let y = y0; y < y1; y++) { let c = 0; const r = y * gw; for (let x = x0; x < x1; x++) if (diff[r + x] > thr) c++; rows[y] = c; total += c; }
+  const { gw, diff, on, thr, rows } = S;
+  let total = 0, mass = 0;
+  for (let y = y0; y < y1; y++) { let c = 0; const r = y * gw; for (let x = x0; x < x1; x++) if (on[r + x]) c++; rows[y] = c; total += c; mass += c * (y + 0.5); }
   if (total < 6) return null;
-  const need = Math.max(3, Math.ceil(total * 0.12));
-  let acc = 0, top = y0;
-  for (let y = y0; y < y1; y++) { acc += rows[y]; if (acc >= need) { top = y; break; } }
-  const ya = Math.max(y0, top - 1), yb = Math.min(y1, top + slab);
+  let top = -1;
+  for (let y = y0; y < y1 - 2; y++) if (rows[y] >= 2 && rows[y + 1] >= 2 && rows[y] + rows[y + 1] + rows[y + 2] >= 6) { top = y; break; }
+  if (top < 0) return null;
+  const yb = Math.min(y1, top + slab);
   let sw = 0, sx = 0, sy = 0;
-  for (let y = ya; y < yb; y++) {
+  for (let y = top; y < yb; y++) {
     const r = y * gw;
-    for (let x = x0; x < x1; x++) { const d = diff[r + x]; if (d > thr) { const w = d - thr + 4; sw += w; sx += w * (x + 0.5); sy += w * (y + 0.5); } }
+    for (let x = x0; x < x1; x++) if (on[r + x]) { const d = diff[r + x], w = (d > thr ? d - thr : 0) + 4; sw += w; sx += w * (x + 0.5); sy += w * (y + 0.5); }
   }
   if (sw <= 0) return null;
-  return { n: total, x: sx / sw, y: sy / sw, top, clipped: top <= y0 };
+  // gy: altura do centro de tudo o que se mexe na faixa. A ponta diz por onde a mão sobe; gy diz se o conjunto está subindo ou descendo
+  return { n: total, x: sx / sw, y: sy / sw, gy: mass / total, top, clipped: top <= y0 };
 }
 
 function sensorDisc(S, cx, cy, r) {
-  const { gw, gh, diff, thr } = S; let c = 0, m = 0; const r2 = r * r;
+  const { gw, gh, on } = S; let c = 0, m = 0; const r2 = r * r;
   const xa = Math.max(0, Math.floor(cx - r)), xb = Math.min(gw - 1, Math.ceil(cx + r));
   const ya = Math.max(0, Math.floor(cy - r)), yb = Math.min(gh - 1, Math.ceil(cy + r));
   for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
     const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-    if (dx * dx + dy * dy <= r2) { c++; if (diff[y * gw + x] > thr) m++; }
+    if (dx * dx + dy * dy <= r2) { c++; if (on[y * gw + x]) m++; }
   }
   return c ? m / c : 0;
 }
 
-// o que o rastreador precisa saber de um quadro: ponta da mão na faixa em volta da bola e quanto da bola está coberto por movimento
+// O que o rastreador precisa saber de um quadro: a ponta da mão na coluna da bola e quanto da bola está coberto por movimento.
+// A coluna é estreita (1,8 raio para cada lado): o que se mede é o que cruza a bola, e não o braço perto do corpo, que anda mais devagar.
 function sensorObserve(S, ball) {
-  const r = ball.r, x0 = Math.max(0, Math.round(ball.x - 3.4 * r)), x1 = Math.min(S.gw, Math.round(ball.x + 3.4 * r)), y0 = Math.max(0, Math.round(ball.y - 4.2 * r));
+  const r = ball.r, x0 = Math.max(0, Math.round(ball.x - 1.8 * r)), x1 = Math.min(S.gw, Math.round(ball.x + 1.8 * r)), y0 = Math.max(0, Math.round(ball.y - 4.2 * r));
   return { tip: sensorTip(S, x0, x1, y0, S.gh, Math.max(3, Math.round(r * 1.4))), cover: sensorDisc(S, ball.x, ball.y, r * 1.25), global: S.moving };
 }
 const GRID_H = 72;   // linhas da grade; velocidades saem em alturas de tela por segundo
-const CAM_CFG = { gh: GRID_H, globalMax: 0.38, quietCover: 0.035, armDelay: 0.2, touchCover: 0.10, minSpeed: 0.45, minUp: Math.cos(62 * Math.PI / 180), patience: 0.16 };
+// globalMax: como a mão aparece inteira e com rastro, um braço grande perto da câmera chega a 30% da imagem; "cena agitada" é bem mais que isso
+const CAM_CFG = { gh: GRID_H, globalMax: 0.6, quietCover: 0.035, armDelay: 0.2, touchCover: 0.10, minSpeed: 0.45, minUp: Math.cos(62 * Math.PI / 180), patience: 0.16, aim: 1 };
+// Longe da câmera (TV, a 2 ou 3 metros) o mesmo gesto atravessa menos imagem por segundo: a velocidade mínima cai junto.
+// E a direção medida fica pouco confiável: a mão tem 3 pontos de largura e o braço esticado, que gira em torno do ombro,
+// puxa a medida para fora mesmo quando a mão sobe reto. Por isso a pontaria ganha folga (aim) e o jogo ali é ritmo e força.
+const CAM_CFG_FAR = Object.assign({}, CAM_CFG, { minSpeed: 0.25, aim: 2.5 });
 
-function createTracker() { return { s: [], armed: false, quietAt: -1, pendingAt: -1 }; }
-function trackerReset(T) { T.s.length = 0; T.armed = false; T.quietAt = -1; T.pendingAt = -1; }
+function createTracker() { return { s: [], armed: false, quietAt: -1, pendingAt: -1, touchAt: -9, lastT: -1, fdt: 1 / 30 }; }
+function trackerReset(T) { T.s.length = 0; T.armed = false; T.quietAt = -1; T.pendingAt = -1; T.touchAt = -9; }
 
-// velocidade por mínimos quadrados sobre as últimas amostras contíguas (células por segundo)
-function trackerVelocity(T, t, maxAge, maxN) {
-  const s = T.s, pick = []; let last = t;
+// velocidade por mínimos quadrados sobre as últimas amostras contíguas da ponta (células por segundo)
+function trackerVelocity(T, t, maxAge, maxN, maxGap, gh) {
+  const s = T.s, pick = []; let last = t, prev = null;
   for (let k = s.length - 1; k >= 0 && pick.length < maxN; k--) {
     const q = s[k];
-    if (t - q.t > maxAge || last - q.t > 0.12) break;
+    if (t - q.t > maxAge || last - q.t > maxGap) break;
+    // um salto que nenhuma mão dá (mais de 9 alturas de tela por segundo) é outra coisa entrando na imagem: a trilha recomeça ali
+    if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 9 * gh * (prev.t - q.t) + 3) break;
     if (!q.clipped) pick.push(q);
-    last = q.t;
+    last = q.t; prev = q;
   }
   const n = pick.length; if (n < 2) return null;
   let st = 0, sx = 0, sy = 0; for (const q of pick) { st += q.t; sx += q.x; sy += q.y; }
   const mt = st / n, mx = sx / n, my = sy / n; let stt = 0, stx = 0, sty = 0;
   for (const q of pick) { const dt = q.t - mt; stt += dt * dt; stx += dt * (q.x - mx); sty += dt * (q.y - my); }
   if (stt < 1e-7) return null;
-  return { vx: stx / stt, vy: sty / stt, n, span: pick[0].t - pick[n - 1].t };
+  const vx = stx / stt, vy = sty / stt;
+  let low = pick[0].y, res = 0;
+  for (const q of pick) { if (q.y > low) low = q.y; const ey = q.y - (my + vy * (q.t - mt)), ex = q.x - (mx + vx * (q.t - mt)); res += ey * ey + ex * ex; }
+  let seen = 0; const from = pick[n - 1].t - 1e-4; for (let k = s.length - 1; k >= 0 && s[k].t >= from; k--) seen++;
+  // low: o ponto mais baixo por onde a ponta passou; res: quanto as amostras fogem de uma reta; step: o último passo (positivo = desceu);
+  // seen: em quantos quadros do trecho a ponta apareceu
+  return { vx, vy, n, span: pick[0].t - pick[n - 1].t, low, res: Math.sqrt(res / n), step: pick[0].y - pick[1].y, seen };
 }
 
 // obs: {t, tip|null, cover, global}; ball: {x, y, r} em células. Devolve null ou {type: 'armed'|'busy'|'throw'|'nudge'}
 function trackerFeed(T, obs, ball, cfg) {
   const t = obs.t;
-  if (obs.tip) T.s.push({ t, x: obs.tip.x, y: obs.tip.y, clipped: !!obs.tip.clipped });
-  while (T.s.length && t - T.s[0].t > 0.5) T.s.shift();
+  if (T.lastT >= 0 && t > T.lastT) { const d = t - T.lastT; T.fdt += ((d < 0.008 ? 0.008 : d > 0.25 ? 0.25 : d) - T.fdt) * 0.2; }   // intervalo entre quadros da câmera
+  T.lastT = t;
+  // as janelas de tempo esticam quando a câmera entrega poucos quadros por segundo (pouca luz)
+  const f = T.fdt, maxAge = Math.max(0.2, 3.6 * f), maxGap = Math.max(0.12, 1.9 * f), keep = Math.max(0.5, 6 * f);
+  // paciência: o tempo de a ponta ir da borda de baixo da bola até o meio, na velocidade mínima
+  const patience = Math.max(cfg.patience, 2.6 * f, 1.2 * ball.r / (cfg.minSpeed * cfg.gh));
+  if (obs.tip) T.s.push({ t, x: obs.tip.x, y: obs.tip.y, g: obs.tip.gy, clipped: !!obs.tip.clipped });
+  while (T.s.length && t - T.s[0].t > keep) T.s.shift();
   if (obs.global > cfg.globalMax) { T.armed = false; T.quietAt = -1; T.pendingAt = -1; return { type: 'busy' }; }
   if (!T.armed) {   // a bola só arma depois de a região dela ficar parada
     if (obs.cover < cfg.quietCover) {
@@ -372,30 +438,43 @@ function trackerFeed(T, obs, ball, cfg) {
     } else T.quietAt = -1;
     return null;
   }
-  const touching = obs.cover >= cfg.touchCover && obs.tip && obs.tip.y <= ball.y + ball.r * 1.2;
+  const tip = obs.tip, touching = obs.cover >= cfg.touchCover && tip && tip.y <= ball.y + ball.r * 1.2;
+  if (touching) T.touchAt = t;
   if (T.pendingAt < 0) { if (!touching) return null; T.pendingAt = t; }
   const waited = t - T.pendingAt;
-  const v = trackerVelocity(T, t, 0.2, 6);
+  // o toque tem de estar acontecendo, ou ter acabado de acontecer: um toque de um quadro só, que some, não deixa a bola esperando
+  if (t - T.touchAt > 2.2 * f + 0.001) { T.pendingAt = -1; return null; }
+  const v = trackerVelocity(T, t, maxAge, 6, maxGap, cfg.gh);
   if (v && ((v.n >= 3 && v.span >= 0.045) || (v.n >= 2 && waited >= 0.06))) {
     const sp = Math.hypot(v.vx, v.vy), speed = sp / cfg.gh, up = sp > 0 ? -v.vy / sp : 0;
-    if (speed >= cfg.minSpeed && up >= cfg.minUp) {
+    // o arremesso sai no quadro em que a ponta chega ao meio da bola (ou vai chegar em menos de meio quadro):
+    // rápido ou lento, a velocidade do gesto é sempre medida no mesmo ponto do caminho
+    const ripe = (tip && tip.y <= ball.y + 0.5 * f * Math.max(0, -v.vy)) || waited >= patience - 1.5 * f;
+    // a ponta tem de ter vindo de baixo: se só andou acima da bola, é o braço descendo (ou o rastro dele)
+    const fromBelow = v.low >= ball.y - ball.r * 0.6;
+    // e tem de ter subido de verdade: amostras perto de uma reta, último passo para cima e ponta presente em quase todos os quadros
+    const steady = v.res <= Math.max(1.1, 0.25 * sp * v.span) && v.step <= 0.8 && v.seen >= 0.75 * (v.span / f + 1) - 0.01;
+    if (speed >= cfg.minSpeed && up >= cfg.minUp && ripe && fromBelow && steady) {
       T.armed = false; T.quietAt = -1; T.pendingAt = -1;
       return { type: 'throw', speed, angle: Math.atan2(v.vx, -v.vy) };
     }
   }
-  if (waited >= cfg.patience) {
+  if (waited >= patience) {
     T.armed = false; T.quietAt = -1; T.pendingAt = -1;
-    return { type: 'nudge', why: v && v.vy > 0 ? 'down' : 'slow' };
+    // braço descendo pela bola: a borda de cima fica parada (é o rastro), mas o centro do movimento desce
+    let sink = 0; const s = T.s, last = s.length - 1;
+    if (last > 0) { let k = last; while (k > 0 && t - s[k - 1].t <= maxAge + f) k--; sink = s[last].g - s[k].g; }
+    return { type: 'nudge', why: (v && v.vy > 0) || sink > 1.2 ? 'down' : 'slow' };
   }
   return null;
 }
 
 // do gesto (velocidade em alturas de tela por segundo, direção em radianos) ao erro de pontaria em metros.
 // Entre "reto para cima" e "na direção da cesta" (aimGeo) a pontaria é perfeita; fora dessa faixa conta o excesso.
-function mapThrow(speed, angle, spot, sRef, aimGeo, warm) {
+function mapThrow(speed, angle, spot, sRef, aimGeo, warm, slack) {
   const u = Math.log(speed / (sRef * spot.force)), lo = Math.min(0, aimGeo), hi = Math.max(0, aimGeo);
   const a = angle > hi ? angle - hi : angle < lo ? angle - lo : 0;
-  const u0 = Math.log(spot.tol), a0 = spot.aim * Math.PI / 180 * (warm ? 1.5 : 1);
+  const u0 = Math.log(spot.tol), a0 = spot.aim * Math.PI / 180 * (warm ? 1.5 : 1) * (slack || 1);   // slack: folga extra de direção
   const ez = warm ? 0 : Math.sign(u) * Math.min(1.9, 0.03 * Math.pow(Math.abs(u) / u0, 2));
   const ex = Math.sign(a) * Math.min(1.4, 0.045 * Math.pow(Math.abs(a) / a0, 2));
   return { u, a, ex, ez };
@@ -503,8 +582,10 @@ const layerDots = document.createElement('canvas'), ctxDots = layerDots.getConte
 const proc = document.createElement('canvas'), ctxProc = proc.getContext('2d', { willReadFrequently: true });
 
 const ROUND = 60, RESPAWN = 0.55, WARM_N = 3, STEP = 1 / 240, GH = GRID_H;
-const SENS = [1.7, 1.3, 1, 0.78, 0.6];
+const SENS = [1.5, 1.2, 1, 0.9, 0.8];   // ajuste de sensibilidade: multiplica o limiar do sensor (o último ainda fica acima do ruído)
 const MIN_UP = CAM_CFG.minUp;
+const CAM = TV ? CAM_CFG_FAR : CAM_CFG;          // na TV a pessoa fica a 2 ou 3 metros: gestos mais lentos na imagem também valem
+const SREF_MIN = TV ? 0.2 : 0.6;                 // menor "força de referência" que o aquecimento pode fixar
 const ZOOM = TV ? 0.85 : 1;                      // na TV a pessoa aparece de corpo inteiro: a cena encolhe e a bola fica do tamanho de uma bola
 const TEE_TV = { x: 0.68, y: 0.58 };             // posição padrão da bola na TV: ao lado do peito de quem está de pé
 const TEE_MIN_Y = 0.529 * ZOOM + 0.02, TEE_MAX_Y = 0.86;   // acima disso a tabela sairia pelo topo da tela
@@ -670,8 +751,8 @@ function quitToStart() {
 
 function launch(speed, angle, demo, fromKey) {
   const spot = SPOTS[st.spot], warm = st.phase === 'warmup';
-  if (!demo && !fromKey && !warm && !st.cal[st.mode]) { st.sRef[st.mode] = clamp(speed / spot.force, 0.6, 6); st.cal[st.mode] = true; }   // sem aquecimento de gesto, o primeiro gesto vira a referência
-  const m = demo || mapThrow(speed, angle, spot, st.sRef[st.mode] || 1.6, st.aimGeo, warm);
+  if (!demo && !fromKey && !warm && !st.cal[st.mode]) { st.sRef[st.mode] = clamp(speed / spot.force, SREF_MIN, 6); st.cal[st.mode] = true; }   // sem aquecimento de gesto, o primeiro gesto vira a referência
+  const m = demo || mapThrow(speed, angle, spot, st.sRef[st.mode] || 1.6, st.aimGeo, warm, st.mode === 'cam' ? CAM.aim : 1);
   const vel = solveLaunch(spot.d, m.ex, AIM_BACK + m.ez, spot.theta) || solveLaunch(spot.d, 0, AIM_BACK, spot.theta);
   const b = makeBall(spot.d, vel);
   b.meta = { demo: !!demo, warm, pts: spot.pts, m, hot: !demo && !warm && st.streak >= 3 };
@@ -685,7 +766,7 @@ function launch(speed, angle, demo, fromKey) {
     showForce(null);
     const n = st.warm.length + st.warmKeys;
     if (n >= WARM_N) {
-      if (st.warm.length) { const s = st.warm.slice().sort((p, q) => p - q); st.sRef[st.mode] = clamp(s[s.length >> 1], 0.6, 6); st.cal[st.mode] = true; }   // a mediana vira a "força certa" do lance livre
+      if (st.warm.length) { const s = st.warm.slice().sort((p, q) => p - q); st.sRef[st.mode] = clamp(s[s.length >> 1], SREF_MIN, 6); st.cal[st.mode] = true; }   // a mediana vira a "força certa" do lance livre
       st.phase = 'ready'; phaseChanged();
       if (st.mode === 'cam') $('force-text').textContent = 'Força: repita o gesto do aquecimento';
     } else setCoach(`Aquecimento ${n + 1} de ${WARM_N}: repita o mesmo gesto.`);
@@ -828,6 +909,7 @@ function openDiag() {   // tela para fotografar: o que a TV, o Android e o jogo 
   const lines = [], native = appCall('diagnostico'), track = camStream && camStream.getVideoTracks()[0], set = track && track.getSettings ? track.getSettings() : null;
   if (typeof native === 'string' && native) lines.push(native.trim());
   lines.push('Jogo: ' + (camNative ? `câmera ligada, lida pelo app; a página recebe ${Math.round(nat.rate)} quadros/s, ${dec(nat.cost)} ms por consulta` : camStream ? `câmera ligada${set && set.width ? ` (${set.width}×${set.height})` : ''}` : camError ? `erro ${camError}; câmeras vistas pela página: ${camCount < 0 ? '?' : camCount}` : 'câmera ainda não pedida'));
+  if (camOn()) lines.push(`Sensor: câmera a ${Math.round(1 / Math.max(camDt, 0.001))} quadros/s; brilho ${Math.round(S.lo)}, ${Math.round(S.mid)} e ${Math.round(S.hi)} (escuro, meio, claro); ruído ${dec(S.noise)}; limiar ${dec(S.thr)}`);
   lines.push(`Tela: ${innerWidth}×${innerHeight} @${window.devicePixelRatio || 1}; qualidade ${st.q}; ${Math.round(1 / Math.max(realFrame, 0.001))} quadros/s`);
   lines.push('Desenho: ' + gpuName());
   const text = lines.join('\n');
@@ -850,6 +932,7 @@ window.maoQuenteBack = goBack;
 /* ---------- câmera ---------- */
 let camStream = null, camPoll = false, camSeen = 0, lastVT = -1, tCam = 0, lastMedia = -1, lastWall = -1, frameNo = 0;
 let camStarting = false, camError = '', camCount = -1;   // a última falha fica guardada para o diagnóstico
+let camDt = 1 / 30, camFrames = 0, dimTold = false;   // intervalo entre quadros da câmera, quantos já chegaram e se o aviso de pouca luz já foi dado
 let camNative = false, natSeq = 0, natRGBA = null, natTried = false;   // câmera lida pelo app de TV, quando o WebView não enxerga a do Android
 const dec = (v) => v.toFixed(1).replace('.', ',');
 const nat = { t0: 0, frames: 0, polls: 0, ms: 0, rate: 0, cost: 0, win: 0 };   // de 2 em 2 s: quantos quadros a página recebeu do app e quanto custou cada consulta
@@ -930,7 +1013,7 @@ function camSettled() {   // o pedido de câmera terminou bem: some o aviso de e
 }
 function cameraStarted() {   // a câmera está entregando imagem, venha ela do navegador ou do app
   camSettled();
-  S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; tCam = 0; camSeen = performance.now() / 1000;
+  S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; tCam = 0; camSeen = performance.now() / 1000; camDt = 1 / 30; camFrames = 0; dimTold = false;
   beginWarmup('cam');
   if (TV && !st.settings.tee) startPlacing('warmup');   // primeira vez na TV: antes de tudo, a pessoa põe a bola ao alcance da mão
 }
@@ -1008,12 +1091,14 @@ function frameIn(rgba, wall, media) {   // um quadro novo da câmera, já na gra
   let dt = lastWall < 0 ? 0 : wall - lastWall;
   if (media >= 0 && lastMedia >= 0) { const dm = media - lastMedia; if (dm > 0.001 && dm < 0.5 && (dt < 0.004 || (dm > dt * 0.4 && dm < dt * 2.5))) dt = dm; }
   lastWall = wall; lastMedia = media; tCam += clamp(dt, 0, 0.5);
-  sensorIngest(S, rgba, SENS[st.settings.sens - 1]);
+  if (dt > 0) camDt += (Math.min(dt, 0.3) - camDt) * 0.1;   // ritmo da câmera: com pouca luz ela entrega menos quadros por segundo
+  camFrames++;
+  sensorIngest(S, rgba, SENS[st.settings.sens - 1], dt);
   if ((frameNo++ & 7) === 0) sensorLevels(S);
   if (st.q < 2 || (frameNo & 1)) dotsDirty = true;
   if (st.tee.ready && st.mode === 'cam' && !st.paused && !st.placing) {
     const b = teeCell(), o = sensorObserve(S, b); o.t = tCam;
-    onSensorEvent(trackerFeed(T, o, b, CAM_CFG));
+    onSensorEvent(trackerFeed(T, o, b, CAM));
   }
 }
 
@@ -1367,6 +1452,9 @@ function update(dt) {
   }
   tee.wobble *= Math.exp(-dt * 6);
   if (tee.ready && st.mode === 'cam' && !tee.armed && teePhase && st.clock > st.idleHintAt) { st.idleHintAt = st.clock + 6; hint('A bola arma quando nada se mexe em volta dela.', 2.6); }
+  if (tee.ready && st.mode === 'cam' && !dimTold && camFrames > 75 && (S.mid < 45 || camDt > 0.055)) {   // imagem escura ou câmera lenta: um aviso só, a cada vez que a câmera liga
+    dimTold = true; hint('Pouca luz para a câmera. Uma luz acesa na sua frente ajuda o jogo a ver a sua mão.', 5);
+  }
   if (tee.ready && st.mode === 'cam' && tee.armed && st.phase !== 'playing' && st.clock > st.stillAt) { st.stillAt = st.clock + 12; hint('Não vejo movimento na bola. Acenda mais luz ou aumente a sensibilidade em Ajustes.', 4); }
 
   if (st.phase === 'playing') {

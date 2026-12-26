@@ -42,7 +42,6 @@ final class CameraNativa {
     static final int TESTE_DA_TROCA = 3;   // como o automático, mas fingindo que a Camera2 abre e não entrega imagem
 
     private static final String TAG = "MaoQuente";
-    private static final int AMOSTRAS = 3;                  // cada ponto da grade é a média de 3 x 3 pontos da imagem
     private static final long ESPERA_DA_IMAGEM = 8000;      // sem imagem da Camera2 depois disso, vale a reserva (uma câmera retrátil leva alguns segundos para subir)
     private static final long FOLGA_ENTRE_CAMINHOS = 700;   // tempo para o sistema soltar a câmera antes de reabri-la
 
@@ -74,6 +73,10 @@ final class CameraNativa {
     private long instante;            // milissegundos do relógio da câmera
     private int contados;
     private long contadosDesde;
+    private int amostras = 3;         // quantas amostras por lado cada ponto da grade tira da imagem
+    private int[] parteX;             // tabelas de endereços das amostras (veja prepararTabelas)
+    private int[] parteY;
+    private long chaveDasTabelas;
 
     private volatile int pedidaL = 128;   // grade que a página pediu por último
     private volatile int pedidaA = 72;
@@ -444,6 +447,9 @@ final class CameraNativa {
     /**
      * Reduz o plano de brilho para a grade pedida: gira se o sensor estiver deitado, recorta no formato da grade e espelha.
      * "dados" traz uma linha da imagem a cada "passoLinha" bytes e um ponto a cada "passoPonto".
+     *
+     * Cada ponto da grade é a média de todos os pontos da imagem que caem nele (até 6 x 6): com pouca luz a imagem
+     * da câmera é ruidosa, e essa média é o que deixa o jogo enxergar uma mão de pouco contraste.
      */
     private void reduzir(byte[] dados, int total, int passoLinha, int passoPonto, int largura, int altura, long quando, int minha) {
         final int gl = pedidaL;
@@ -451,56 +457,25 @@ final class CameraNativa {
         synchronized (trava) {
             if (geracao != minha) return;   // quadro atrasado de uma câmera que já foi desligada
             if (grade.length < gl * ga) grade = new byte[gl * ga];
-            boolean deitado = giro == 90 || giro == 270;
-            float emPeL = deitado ? altura : largura;      // tamanho da imagem depois de posta em pé
-            float emPeA = deitado ? largura : altura;
-            float formato = (float) gl / ga;
-            float recorteL;
-            float recorteA;
-            if (emPeL / emPeA > formato) {
-                recorteA = emPeA;
-                recorteL = emPeA * formato;
-            } else {
-                recorteL = emPeL;
-                recorteA = emPeL / formato;
-            }
-            float x0 = (emPeL - recorteL) / 2f;
-            float y0 = (emPeA - recorteA) / 2f;
-            float celulaL = recorteL / gl;
-            float celulaA = recorteA / ga;
+            prepararTabelas(passoLinha, passoPonto, largura, altura, gl, ga);
+            final int a = amostras;
+            final int[] px = parteX;
+            final int[] py = parteY;
+            final int divisor = a * a;
             long claridade = 0;
             for (int gy = 0; gy < ga; gy++) {
+                final int by = gy * a;
                 for (int gx = 0; gx < gl; gx++) {
-                    int coluna = espelhar ? gl - 1 - gx : gx;
+                    final int bx = gx * a;
                     int soma = 0;
-                    for (int j = 0; j < AMOSTRAS; j++) {
-                        float y = y0 + (gy + (j + 0.5f) / AMOSTRAS) * celulaA;
-                        for (int i = 0; i < AMOSTRAS; i++) {
-                            float x = x0 + (coluna + (i + 0.5f) / AMOSTRAS) * celulaL;
-                            int sx;
-                            int sy;
-                            if (giro == 90) {
-                                sx = (int) y;
-                                sy = altura - 1 - (int) x;
-                            } else if (giro == 180) {
-                                sx = largura - 1 - (int) x;
-                                sy = altura - 1 - (int) y;
-                            } else if (giro == 270) {
-                                sx = largura - 1 - (int) y;
-                                sy = (int) x;
-                            } else {
-                                sx = (int) x;
-                                sy = (int) y;
-                            }
-                            if (sx < 0) sx = 0;
-                            else if (sx >= largura) sx = largura - 1;
-                            if (sy < 0) sy = 0;
-                            else if (sy >= altura) sy = altura - 1;
-                            int indice = sy * passoLinha + sx * passoPonto;
-                            soma += indice < total ? (dados[indice] & 0xFF) : 0;
+                    for (int j = 0; j < a; j++) {
+                        final int linha = py[by + j];
+                        for (int i = 0; i < a; i++) {
+                            final int indice = linha + px[bx + i];
+                            if (indice < total) soma += dados[indice] & 0xFF;
                         }
                     }
-                    int ponto = soma / (AMOSTRAS * AMOSTRAS);
+                    int ponto = soma / divisor;
                     grade[gy * gl + gx] = (byte) ponto;
                     claridade += ponto;
                 }
@@ -522,6 +497,69 @@ final class CameraNativa {
                 contadosDesde = agora;
             }
         }
+    }
+
+    /**
+     * De que byte do quadro sai cada amostra de cada ponto da grade. O endereço de uma amostra é a soma de duas parcelas,
+     * uma que só depende da coluna da grade e outra que só depende da linha (isso vale também com a imagem girada),
+     * então duas tabelas pequenas bastam. Elas só são refeitas quando muda o tamanho da imagem, a grade ou o giro.
+     */
+    private void prepararTabelas(int passoLinha, int passoPonto, int largura, int altura, int gl, int ga) {
+        final long chave = ((long) largura << 48) ^ ((long) altura << 36) ^ ((long) passoLinha << 20) ^ ((long) passoPonto << 16)
+                ^ ((long) gl << 8) ^ ga ^ ((long) giro << 56) ^ (espelhar ? 1L << 63 : 0L);
+        if (chave == chaveDasTabelas && parteX != null) return;
+        boolean deitado = giro == 90 || giro == 270;
+        float emPeL = deitado ? altura : largura;      // tamanho da imagem depois de posta em pé
+        float emPeA = deitado ? largura : altura;
+        float formato = (float) gl / ga;
+        float recorteL;
+        float recorteA;
+        if (emPeL / emPeA > formato) {
+            recorteA = emPeA;
+            recorteL = emPeA * formato;
+        } else {
+            recorteL = emPeL;
+            recorteA = emPeL / formato;
+        }
+        float x0 = (emPeL - recorteL) / 2f;
+        float y0 = (emPeA - recorteA) / 2f;
+        float celulaL = recorteL / gl;
+        float celulaA = recorteA / ga;
+        int a = (int) Math.ceil(Math.min(celulaL, celulaA));
+        a = a < 3 ? 3 : (a > 6 ? 6 : a);
+        int[] px = new int[gl * a];
+        int[] py = new int[ga * a];
+        for (int gx = 0; gx < gl; gx++) {
+            int coluna = espelhar ? gl - 1 - gx : gx;
+            for (int i = 0; i < a; i++) {
+                int x = (int) (x0 + (coluna + (i + 0.5f) / a) * celulaL);   // coluna na imagem em pé
+                int v;
+                if (giro == 90) v = limite(altura - 1 - x, altura) * passoLinha;
+                else if (giro == 180) v = limite(largura - 1 - x, largura) * passoPonto;
+                else if (giro == 270) v = limite(x, altura) * passoLinha;
+                else v = limite(x, largura) * passoPonto;
+                px[gx * a + i] = v;
+            }
+        }
+        for (int gy = 0; gy < ga; gy++) {
+            for (int j = 0; j < a; j++) {
+                int y = (int) (y0 + (gy + (j + 0.5f) / a) * celulaA);        // linha na imagem em pé
+                int v;
+                if (giro == 90) v = limite(y, largura) * passoPonto;
+                else if (giro == 180) v = limite(altura - 1 - y, altura) * passoLinha;
+                else if (giro == 270) v = limite(largura - 1 - y, largura) * passoPonto;
+                else v = limite(y, altura) * passoLinha;
+                py[gy * a + j] = v;
+            }
+        }
+        amostras = a;
+        parteX = px;
+        parteY = py;
+        chaveDasTabelas = chave;
+    }
+
+    private static int limite(int v, int tamanho) {
+        return v < 0 ? 0 : (v >= tamanho ? tamanho - 1 : v);
     }
 
     /**
