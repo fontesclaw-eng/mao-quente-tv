@@ -116,6 +116,9 @@ button,input{font:inherit;color:inherit}
   /* os avisos sobem numa coluna estreita acima do relógio: é o vão entre as duas bolas */
   .stage[data-duo] .coach{left:50%;right:auto;bottom:calc(var(--edge-y) + clamp(38px,8.5vh,74px)*.84 + 48px);transform:translateX(-50%);max-width:min(290px,calc(100% - 32px));text-align:center}
   .stage[data-placing] .side{display:none}
+  /* com a cesta no meio, o aviso de câmera ligada sai de cima dela e vai para o canto de baixo, do lado oposto ao dos painéis */
+  .stage[data-duo] .livetv{left:auto;right:var(--edge-x);top:auto;bottom:calc(var(--edge-y) - 2px);transform:none}
+  .stage.lefty[data-duo] .livetv{right:auto;left:var(--edge-x)}
   @media (max-width:720px){.side{gap:6px}.side .run span{display:none}}
   @media (max-aspect-ratio:1/1){.stage[data-duo] .coach{bottom:calc(31% + 68px)}}   /* tela em pé: as bolas ocupam a largura toda, e o aviso sobe para o vão entre elas e a cesta */
   .tv .coach{left:calc(var(--edge-x) + 276px);bottom:calc(var(--edge-y) - 2px);transform:none;max-width:260px;text-align:left}
