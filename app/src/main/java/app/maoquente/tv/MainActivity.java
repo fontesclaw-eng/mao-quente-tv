@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
     private static final String EXTRA_LIGAR = "ligar";   // o jogo foi reaberto para procurar a câmera: liga sem esperar o botão
     // Só para o teste automático: usa direto a câmera lida pelo app, por um dos caminhos de CameraNativa (0 a 5).
     private static final String EXTRA_NATIVA = "camera_nativa";
+    // Também só para o teste automático: derruba de propósito o processo da página, tantos segundos depois de abrir.
+    private static final String EXTRA_DERRUBAR = "derrubar_pagina";
 
     private static int quedas;          // quantas vezes seguidas o processo da página caiu
     private static long ultimaQueda;
@@ -74,6 +76,7 @@ public class MainActivity extends Activity {
     private static volatile boolean semCamera;
     // O processo da página caiu com a câmera do app ligada: o jogo recomeça já ligando a câmera, sem esperar o botão.
     private static boolean voltarComCamera;
+    private static boolean jaDerrubou;   // a queda de propósito do teste acontece uma vez só
 
     private WebView web;
     private CameraNativa cameraNativa;          // a câmera lida pelo app, para as TVs em que o WebView não a enxerga
@@ -128,6 +131,14 @@ public class MainActivity extends Activity {
         web.requestFocus();
         telaCheia();
         web.loadUrl(INICIO);
+
+        int derrubar = getIntent() == null ? 0 : getIntent().getIntExtra(EXTRA_DERRUBAR, 0);
+        if (derrubar > 0 && !jaDerrubou) {
+            jaDerrubou = true;
+            web.postDelayed(() -> {
+                if (web != null) web.loadUrl("chrome://crash");   // endereço de teste do próprio WebView: encerra o processo da página
+            }, derrubar * 1000L);
+        }
     }
 
     private void avisar(String texto) {

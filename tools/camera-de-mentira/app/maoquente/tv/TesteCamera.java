@@ -236,6 +236,7 @@ public final class TesteCamera {
         c.desligar("teste");
 
         c = nova("27. Uma queda a cada 15 minutos, dez vezes: sempre religa");
+        Mundo.intervalo = 400;   // duas horas e meia de câmera de mentira: com poucos quadros por segundo o teste não demora
         c.ligar(CameraNativa.AUTOMATICO, 0); Mundo.avancar(5000);
         voltas = 0;
         for (int i = 0; i < 10 && Mundo.novaAberta != null; i++) { Mundo.novaAberta.erro(4); Mundo.avancar(15 * 60000); if (est().startsWith("ligada")) voltas++; }

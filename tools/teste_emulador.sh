@@ -10,8 +10,11 @@ mkdir -p "$OUT"
 
 tecla() { adb shell input keyevent "$1"; sleep "${2:-1}"; }
 foto() { adb exec-out screencap -p > "$OUT/$1.png" || true; }
-registro() { adb logcat -d -s MaoQuente:V > "$OUT/registro.txt" 2>/dev/null || true; }
-conta() { registro; grep -c -- "$1" "$OUT/registro.txt" || true; }   # quantas vezes o trecho já apareceu no registro
+# O registro do app é gravado sem parar num arquivo, do começo ao fim do teste: a memória de registro do emulador
+# guarda só os últimos minutos, e contar ocorrências nela faz as linhas antigas sumirem no meio do caminho.
+ESCUTA=""
+escuta() { adb logcat -s MaoQuente:V >> "$OUT/registro.txt" 2>/dev/null & ESCUTA=$!; }
+conta() { grep -c -- "$1" "$OUT/registro.txt" || true; }   # quantas vezes o trecho já apareceu no registro
 espera() {   # espera <segundos> <trecho> <quantas já existiam>: aguarda uma ocorrência nova
   local fim=$((SECONDS + $1))
   while [ "$SECONDS" -lt "$fim" ]; do
@@ -29,6 +32,9 @@ adb shell getprop ro.build.version.release | sed 's/^/Android do emulador: /'
 adb shell dumpsys package com.google.android.webview com.android.webview 2>/dev/null | grep -m 1 versionName | sed 's/^ */WebView do emulador: /'
 adb install -r "$APK" || { echo "::error::O APK não instalou no emulador"; exit 1; }   # sem conceder permissões: a TV vai perguntar
 adb logcat -c
+: > "$OUT/registro.txt"
+escuta
+trap '[ -n "$ESCUTA" ] && kill "$ESCUTA" 2>/dev/null' EXIT
 adb shell am start -W -n "$APP/.MainActivity"
 
 confere 90 "pronto, tela" 0 "o jogo abre dentro do app"
@@ -131,7 +137,6 @@ for caminho in 2 1 3; do
   fi
   sleep 5                                # dá tempo de a terceira janela de 2 s entrar no registro
   foto "$n-camera-pelo-app-$caminho"
-  registro
   grep -o 'câmera pelo app em .*' "$OUT/registro.txt" | tail -n 1 | sed 's/^/   depois: /'
   n=$((n + 1))
 done
@@ -259,41 +264,33 @@ if [ "$camera_do_emulador" = 1 ]; then
 fi
 
 # O processo da página do jogo cai com a câmera ligada (numa TV de pouca memória, o Android às vezes o encerra).
-# O teste derruba esse processo por fora: o app tem de anotar a queda e recomeçar já com a câmera ligada.
-# Derrubar um processo pede permissão de administrador no emulador; sem ela, o teste só informa.
+# O teste pede ao app que derrube esse processo de propósito, 20 s depois de abrir: o app tem de anotar a queda
+# e recomeçar já com a câmera ligada.
 if [ "$camera_do_emulador" = 1 ]; then
   adb shell am force-stop "$APP"
   prontos=$(conta "pronto, tela")
-  ritmos=$(conta "pelo app em .* s: [1-9][0-9]* quadros")
-  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa 0 > /dev/null
-  if espera 40 "pronto, tela" "$prontos" && espera 40 "pelo app em .* s: [1-9][0-9]* quadros" "$ritmos"; then
-    quedas=$(conta "histórico: o processo da página do jogo caiu")
-    recomecos=$(conta "recomeçando com a câmera, depois da queda da página")
-    ligadas=$(conta "câmera ligada pelo app")
-    adb root > /dev/null 2>&1 || true
-    sleep 3
-    adb wait-for-device
-    pagina=$(adb shell ps -A 2>/dev/null | grep sandboxed_process | awk '{print $2}' | head -n 1 | tr -d '\r')
-    if [ -n "$pagina" ]; then adb shell kill -9 "$pagina" > /dev/null 2>&1 || true; fi
-    if [ -n "$pagina" ] && espera 20 "histórico: o processo da página do jogo caiu" "$quedas"; then
-      if espera 30 "recomeçando com a câmera, depois da queda da página" "$recomecos" && espera 40 "câmera ligada pelo app" "$ligadas"; then
-        echo "OK: o processo da página caiu com a câmera ligada, e o app anotou a queda e recomeçou com a câmera"
-      else
-        echo "::error::Falhou no emulador: o processo da página caiu e o app não recomeçou com a câmera"
-        falhas=$((falhas + 1))
-      fi
-      sleep 4
-      foto 21-depois-da-queda-da-pagina
+  ligadas=$(conta "câmera ligada pelo app")
+  quedas=$(conta "histórico: o processo da página do jogo caiu")
+  recomecos=$(conta "recomeçando com a câmera, depois da queda da página")
+  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa 0 --ei derrubar_pagina 20 > /dev/null
+  if espera 40 "pronto, tela" "$prontos" && espera 45 "histórico: o processo da página do jogo caiu" "$quedas"; then
+    if espera 30 "recomeçando com a câmera, depois da queda da página" "$recomecos" && espera 40 "câmera ligada pelo app" "$((ligadas + 1))"; then
+      echo "OK: o processo da página caiu com a câmera ligada, e o app anotou a queda e recomeçou com a câmera"
     else
-      echo "::notice::Não deu para derrubar o processo da página neste emulador (processo: ${pagina:-não encontrado}): a volta depois da queda não foi exercitada"
+      echo "::error::Falhou no emulador: o processo da página caiu e o app não recomeçou com a câmera: $(grep -o 'histórico: .*' "$OUT/registro.txt" | tail -n 3 | tr '\n' ' ')"
+      falhas=$((falhas + 1))
     fi
+    sleep 4
+    foto 21-depois-da-queda-da-pagina
   else
-    echo "::notice::A câmera lida pelo app não ligou para o teste da queda da página"
+    echo "::notice::O processo da página não caiu a pedido neste emulador: a volta depois da queda não foi exercitada"
   fi
 fi
 
 adb logcat -d > "$OUT/registro-completo.txt" 2>/dev/null || true
-registro
+sleep 1
+[ -n "$ESCUTA" ] && kill "$ESCUTA" 2>/dev/null
+ESCUTA=""
 echo "----- registro do app -----"
 cat "$OUT/registro.txt"
 exit "$falhas"
