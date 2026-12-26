@@ -7,4 +7,4 @@ local.properties
 # baixadas na compilação por tools/baixar_fontes.py
 app/src/main/assets/fonts/
 # saída de tools/teste_emulador.sh
-teste/
+/teste/
