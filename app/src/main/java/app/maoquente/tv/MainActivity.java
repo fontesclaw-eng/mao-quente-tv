@@ -50,7 +50,12 @@ import java.util.Map;
  * 4. conta à página o que o Android enxerga de câmera (tela de diagnóstico) e reabre o jogo para procurá-la de novo;
  * 5. lê a câmera pelo Android e entrega a imagem reduzida à página, nas TVs em que a página não enxerga a câmera
  *    (veja CameraNativa);
- * 6. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet.
+ * 6. não deixa a página buscar nada fora do pacote. O app nem pede permissão de internet;
+ * 7. anota o que acontece com a câmera e com a tela (veja Historico), para a tela de diagnóstico mostrar.
+ *
+ * A câmera só é desligada quando o jogo sai da tela de vez (onStop). Uma janela que passa por cima dele por um
+ * instante (um aviso da TV, o assistente de voz) não desliga a câmera nem interrompe a partida: numa TV de câmera
+ * retrátil, cada desligada faz a câmera descer.
  */
 public class MainActivity extends Activity {
     private static final String TAG = "MaoQuente";
@@ -59,7 +64,7 @@ public class MainActivity extends Activity {
     private static final int PEDIDO_CAMERA = 1;
     private static final int COR_NOITE = 0xFF0D0F24;
     private static final String EXTRA_LIGAR = "ligar";   // o jogo foi reaberto para procurar a câmera: liga sem esperar o botão
-    // Só para o teste automático: usa direto a câmera lida pelo app, por um dos caminhos de CameraNativa (0 a 3).
+    // Só para o teste automático: usa direto a câmera lida pelo app, por um dos caminhos de CameraNativa (0 a 5).
     private static final String EXTRA_NATIVA = "camera_nativa";
 
     private static int quedas;          // quantas vezes seguidas o processo da página caiu
@@ -67,6 +72,8 @@ public class MainActivity extends Activity {
     // O WebView procura as câmeras uma vez e guarda a resposta enquanto o processo do app vive.
     // Depois de uma busca que não achou nenhuma, a tentativa seguinte precisa de um processo novo.
     private static volatile boolean semCamera;
+    // O processo da página caiu com a câmera do app ligada: o jogo recomeça já ligando a câmera, sem esperar o botão.
+    private static boolean voltarComCamera;
 
     private WebView web;
     private CameraNativa cameraNativa;          // a câmera lida pelo app, para as TVs em que o WebView não a enxerga
@@ -75,14 +82,20 @@ public class MainActivity extends Activity {
     private boolean perguntaDoJogo;             // a página pediu a permissão antes de procurar a câmera
     private volatile boolean ligarAoAbrir;
     private boolean tentouPlanoB;
+    private boolean cobriram;                   // outra janela passou por cima do jogo (onPause) e ele ainda não voltou
 
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        ligarAoAbrir = getIntent() != null && getIntent().getBooleanExtra(EXTRA_LIGAR, false);
+        boolean depoisDaQueda = voltarComCamera;
+        voltarComCamera = false;
+        ligarAoAbrir = depoisDaQueda || (getIntent() != null && getIntent().getBooleanExtra(EXTRA_LIGAR, false));
         caminhoForcado = getIntent() == null ? -1 : getIntent().getIntExtra(EXTRA_NATIVA, -1);
+        Historico.abrir(this);
+        Historico.anotar("app aberto, versão " + Diagnostico.versaoDoApp(this)
+                + (depoisDaQueda ? " (recomeçando com a câmera, depois da queda da página)" : ligarAoAbrir ? " (reaberto para procurar a câmera)" : ""));
         cameraNativa = new CameraNativa(this);
 
         try {
@@ -144,6 +157,16 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) telaCheia();
+        // Com a câmera ligada, fica anotado quando alguma coisa da TV aparece por cima do jogo e quando some
+        if (cameraNativa != null && cameraNativa.ligada()) Historico.anotar(hasFocus ? "o jogo voltou a ter o foco da TV" : "alguma coisa da TV apareceu por cima do jogo (ele perdeu o foco)");
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_LOW || level == TRIM_MEMORY_RUNNING_CRITICAL) {
+            Historico.anotar("a TV avisou que está com pouca memória" + (level == TRIM_MEMORY_RUNNING_CRITICAL ? " (crítico)" : ""));
+        }
     }
 
     /* ---------- arquivos do pacote ---------- */
@@ -229,8 +252,16 @@ public class MainActivity extends Activity {
             quedas = agora - ultimaQueda < 60000 ? quedas + 1 : 1;
             ultimaQueda = agora;
             Log.w(TAG, "o processo da página caiu (" + quedas + "x)");
-            if (quedas < 3) recreate();   // reabre o jogo do zero
-            else finish();                // caindo em seguida, melhor fechar do que insistir
+            Historico.anotar("o processo da página do jogo caiu (" + (detail != null && detail.didCrash() ? "travou" : "a TV o encerrou, em geral por falta de memória")
+                    + "); o jogo " + (quedas < 3 ? "recomeça" : "fecha"));
+            boolean comCamera = cameraNativa != null && cameraNativa.ligada();
+            soltarPagina();               // a página que caiu não serve para mais nada: sai da tela e é desfeita aqui mesmo
+            if (quedas < 3) {
+                voltarComCamera = comCamera;
+                recreate();               // reabre o jogo do zero
+            } else {
+                finish();                 // caindo em seguida, melhor fechar do que insistir
+            }
             return true;
         }
     }
@@ -334,14 +365,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean cameraNativaLigar() {
             if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return false;
-            int caminho = caminhoForcado >= CameraNativa.SO_ANTIGA && caminhoForcado <= CameraNativa.TESTE_DA_TROCA ? caminhoForcado : CameraNativa.AUTOMATICO;
+            int caminho = caminhoForcado >= CameraNativa.SO_ANTIGA && caminhoForcado <= CameraNativa.TESTE_DA_PARADA ? caminhoForcado : CameraNativa.AUTOMATICO;
             cameraNativa.ligar(caminho, giroDaTela());
             return true;
         }
 
         @JavascriptInterface
         public void cameraNativaDesligar() {
-            cameraNativa.desligar();
+            cameraNativa.desligar("pedido do jogo");
+        }
+
+        /** Uma linha do jogo para o histórico da câmera (por que ele desligou a câmera, quando a imagem parou e voltou). */
+        @JavascriptInterface
+        public void anotar(String texto) {
+            Historico.anotar(texto);
+        }
+
+        /** As últimas linhas do histórico, a mais recente em cima, para a tela de diagnóstico. */
+        @JavascriptInterface
+        public String historico() {
+            return Historico.texto(26);
         }
 
         @JavascriptInterface
@@ -447,17 +490,37 @@ public class MainActivity extends Activity {
     /* ---------- ciclo de vida ---------- */
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        if (web != null) web.onResume();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
-        if (web != null) web.onResume();
         telaCheia();
+        if (cobriram) {
+            cobriram = false;
+            Historico.anotar("o jogo voltou para a frente");
+        }
     }
 
     @Override
     protected void onPause() {
-        if (web != null) web.onPause();   // a página percebe que saiu da frente e desliga a câmera
-        if (cameraNativa != null) cameraNativa.desligar();   // a câmera lida pelo app não fica ligada com o jogo fora da frente
+        // Outra janela passou por cima, mas o jogo continua na tela: a página segue rodando e a câmera segue ligada.
+        // Se ele sair da tela de vez, o onStop vem logo em seguida e desliga tudo.
+        cobriram = true;
+        Historico.anotar(isFinishing() ? "o jogo está fechando"
+                : "outra janela passou por cima do jogo" + (cameraNativa != null && cameraNativa.ligada() ? "; a câmera segue ligada" : ""));
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        Historico.anotar("o jogo saiu da tela");
+        if (web != null) web.onPause();   // a página percebe que saiu da frente e desliga a câmera dela
+        if (cameraNativa != null) cameraNativa.desligar("o jogo saiu da tela");   // a câmera lida pelo app não fica ligada com o jogo fora da tela
+        super.onStop();
     }
 
     @Override
@@ -466,12 +529,15 @@ public class MainActivity extends Activity {
             pedidoPendente.deny();
             pedidoPendente = null;
         }
-        if (web != null) {
-            ViewGroup pai = (ViewGroup) web.getParent();
-            if (pai != null) pai.removeView(web);
-            web.destroy();
-            web = null;
-        }
+        soltarPagina();
         super.onDestroy();
+    }
+
+    private void soltarPagina() {
+        if (web == null) return;
+        ViewGroup pai = (ViewGroup) web.getParent();
+        if (pai != null) pai.removeView(web);
+        web.destroy();
+        web = null;
     }
 }

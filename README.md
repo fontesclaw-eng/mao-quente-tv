@@ -80,24 +80,49 @@ os quadros por segundo e o brilho médio da imagem (perto de zero quer dizer câ
 
 Quem usa `adb` vê o diagnóstico completo com `adb logcat -s MaoQuente`.
 
+## Se a câmera parar (ou recolher) no meio do jogo
+
+Vale para a câmera lida pelo app, que é o caso das TVs de câmera retrátil.
+
+- **A imagem para de chegar:** a partida fica parada, sem contar tempo, com o aviso "A câmera parou de mandar imagem.
+  O jogo espera ela voltar…". O app religa a câmera sozinho, pelo mesmo caminho, quando ela avisa um erro, é desconectada
+  ou passa uns 4 segundos sem mandar imagem. Quando a imagem volta, o jogo segue de onde estava.
+- **Poucas tentativas:** numa TV de câmera retrátil, cada religada faz a câmera descer e subir. Por isso o app religa no
+  máximo 2 vezes em 2 minutos e 6 vezes em meia hora. Passando disso, ou se a câmera não voltar em uns 20 segundos, o jogo
+  vai para a tela inicial com o aviso, e "Ligar a câmera" ou "Dois jogadores" recomeça.
+- **Outra janela por cima do jogo** (um aviso da TV, o assistente de voz, o painel de configurações) não desliga mais a
+  câmera: ela só é desligada quando o jogo sai da tela de vez.
+- **Se a página do jogo cair** (numa TV com pouca memória, o Android às vezes encerra o processo dela), o jogo recomeça
+  já ligando a câmera.
+
+Tudo isso fica anotado no **histórico**: Voltar > Ajustes > Diagnóstico da câmera > **Ver o histórico**. São as últimas
+linhas, a mais recente em cima, com dia e hora: quando a câmera ligou, quando parou e por quê, quando voltou, e o que
+aconteceu com a tela do jogo (outra janela por cima, perda de foco, saída da tela, pouca memória). Uma linha
+"a imagem escureceu de repente, com a câmera ligada" é pista de câmera que desceu sem o app pedir. O histórico fica
+guardado só na TV (as 80 últimas linhas) e uma foto dessa tela basta para entender o que houve.
+
 ## Privacidade
 
 O app pede uma única permissão, a de câmera, e não tem permissão de internet. A imagem é analisada
 na própria TV, quadro a quadro, só para achar movimento perto da bola. Nada é gravado nem enviado.
 Isso vale também quando é o app que lê a câmera: cada quadro vira uma grade pequena de pontos e é descartado em seguida.
+O histórico da tela de diagnóstico guarda só texto (dia, hora e o que aconteceu com a câmera e com a tela do jogo),
+na própria TV; nenhuma imagem.
 
 ## Como o projeto está montado
 
 | Caminho | O que é |
 | --- | --- |
 | `app/src/main/assets/index.html` | O jogo inteiro: tela, física, sensor de movimento e sons. O sensor compara cada quadro com uma cena de referência que acompanha a imagem com 0,2 s de atraso, com limiar proporcional ao ruído da câmera, para enxergar uma mão pequena, longe e com pouca luz. Com dois jogadores, a mesma imagem alimenta um rastreador de gesto por bola. |
-| `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. |
-| `app/src/main/java/app/maoquente/tv/CameraNativa.java` | Lê a câmera pelo Android (Camera2, com a API antiga de reserva) quando a página não a enxerga, e reduz cada quadro para a grade do jogo. |
+| `app/src/main/java/app/maoquente/tv/MainActivity.java` | A casca Android: mostra a página, pede a permissão de câmera e traduz o controle remoto. Só desliga a câmera quando o jogo sai da tela de vez. |
+| `app/src/main/java/app/maoquente/tv/CameraNativa.java` | Lê a câmera pelo Android (Camera2, com a API antiga de reserva) quando a página não a enxerga, e reduz cada quadro para a grade do jogo. Vigia a imagem e religa a câmera, poucas vezes, se ela parar no meio do jogo. |
+| `app/src/main/java/app/maoquente/tv/Historico.java` | O histórico da câmera e da tela que a tela de diagnóstico mostra. Fica guardado só na TV. |
 | `app/src/main/java/app/maoquente/tv/Diagnostico.java` | Monta o texto da tela de diagnóstico da câmera. Só lê informações do aparelho. |
 | `app/src/main/AndroidManifest.xml` | Permissão de câmera e registro como app de TV. |
 | `app/debug.keystore` | Chave de teste para assinar o APK. Não é segredo: está aqui para todo APK ter a mesma assinatura e a atualização instalar por cima. |
 | `tools/baixar_fontes.py` | Na compilação, traz as fontes Doto e Sofia Sans Semi Condensed (licença OFL, do Google Fonts) para dentro do app. |
-| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera, força a câmera lida pelo app por cada caminho, abre o modo de dois jogadores e guarda fotos da tela. |
+| `tools/teste_emulador.sh` | Teste automático num emulador de Android TV 11: abre o app, joga pelo controle, responde à pergunta de permissão da câmera, força a câmera lida pelo app por cada caminho, abre o modo de dois jogadores, derruba a câmera no meio do jogo de dois jeitos, põe outra janela por cima do jogo, derruba o processo da página e guarda fotos da tela. |
+| `tools/teste_camera.sh` e `tools/camera-de-mentira/` | Teste da lógica de câmera sem Android: `CameraNativa` e `Historico` rodam contra uma câmera e um relógio de mentira, em cenas como "a câmera cai e volta", "some por 6 segundos" e "cai sem parar". Roda antes de cada compilação e em qualquer computador com Java: `bash tools/teste_camera.sh`. |
 | `.github/workflows/apk.yml` | A receita que o GitHub segue para compilar, publicar e testar. |
 
 As fotos e o registro do teste mais recente ficam na branch [`teste-emulador`](../../tree/teste-emulador) do repositório

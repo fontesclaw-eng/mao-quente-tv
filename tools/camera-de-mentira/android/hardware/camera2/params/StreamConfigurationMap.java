@@ -1,0 +1,1 @@
+package android.hardware.camera2.params; public final class StreamConfigurationMap { public android.util.Size[] getOutputSizes(int formato) { return new android.util.Size[]{ new android.util.Size(1280, 720), new android.util.Size(640, 480) }; } }

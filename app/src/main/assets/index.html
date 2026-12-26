@@ -186,13 +186,15 @@ button,input{font:inherit;color:inherit}
     .mark-title{font-size:42px}.mark-title br{display:none}.lead{font-size:17px}.steps{display:none}.final{font-size:64px}}
   .tv .panel{left:5vw;width:34vw;-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(13,15,36,.94)}   /* sem desfoque atrás do painel: ele pesa na placa de vídeo das TVs */
   .tv .stage.lefty .panel{left:auto;right:5vw}
-  .tv .panel.failed .lead{display:none}   /* com o aviso de câmera e o botão de diagnóstico, a frase de abertura cede o lugar */
+  .tv .panel.failed .lead,.tv .panel.lost .lead{display:none}   /* com o aviso de câmera e o botão de diagnóstico, a frase de abertura cede o lugar */
   .tv .stats div{padding:6px 0}           /* o fim de jogo tem três botões: na TV as linhas apertam um pouco para tudo caber sem rolar */
   .tv .final{font-size:64px}
   .panel.wide{width:min(900px,calc(100% - 32px))}
+  #diag .actions.row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}   /* dois ou três botões lado a lado, conforme o histórico exista */
   .tv .panel.wide{width:90vw}
   .diag-text{margin:0;font:600 15px/1.42 var(--font-body);white-space:pre-wrap;word-break:break-word;color:var(--chalk)}
   @media (min-width:860px){.diag-text{-webkit-column-count:2;column-count:2;-webkit-column-gap:34px;column-gap:34px}}   /* em duas colunas o texto inteiro cabe numa foto */
+  .diag-text.hist{-webkit-column-count:1;column-count:1;font-size:14px;line-height:1.36}   /* o histórico é uma lista no tempo: uma coluna só, a linha mais recente em cima */
   .actions.row{grid-template-columns:1fr 1fr}
   .tv .panel.failed #btn-duo{display:none}   /* sem câmera não há jogo de dois: o botão dá lugar ao aviso */
   .duel-title{font:900 clamp(22px,2.6vw,38px)/.92 var(--font-display);text-transform:uppercase;color:var(--ember)}
@@ -278,6 +280,7 @@ button,input{font:inherit;color:inherit}
     <pre class="diag-text" id="diag-text"></pre>
     <div class="actions row">
       <button class="cta" id="btn-diag-retry" type="button">Procurar a câmera de novo</button>
+      <button class="ghost" id="btn-diag-hist" type="button" hidden>Ver o histórico</button>
       <button class="ghost" id="btn-diag-close" type="button">Fechar</button>
     </div>
   </section>
@@ -669,6 +672,7 @@ if (IN_APP) {   // no app as fontes vêm no pacote (fonts/fonts.css, gerado na c
 }
 const appLog = (text) => { if (IN_APP) console.info('[mao-quente] ' + text); };   // vai para o registro do aparelho (adb logcat)
 const APP = IN_APP && window.MaoQuenteApp ? window.MaoQuenteApp : null;   // a ponte com o app de TV: permissão, diagnóstico e reabrir o jogo
+const appNote = (text) => { appCall('anotar', text); };   // uma linha para o histórico da câmera que o app guarda
 function appCall(name, arg) {   // chama o app se ele tiver essa função (uma versão antiga do app pode não ter)
   try { if (APP && typeof APP[name] === 'function') return arg === undefined ? APP[name]() : APP[name](arg); } catch (e) { /* segue sem o app */ }
   return undefined;
@@ -829,6 +833,9 @@ function syncPanels() {   // quem aparece: painéis, placar, avisos de câmera e
 function phaseChanged() {
   const p = st.phase, key = TV ? 'OK' : 'Espaço';
   syncPanels(); appLog('fase ' + p + ', modo ' + st.mode + (st.duo ? ', dois jogadores' : ''));
+  if (IN_APP && st.mode === 'cam') {   // se a página cair no meio do jogo, o app recomeça com a câmera: fica guardado se o jogo era de dois
+    try { if (st.duo) localStorage.setItem(DUO_ASK, String(Date.now())); else localStorage.removeItem(DUO_ASK); } catch (e) { /* sem armazenamento */ }
+  }
   if (p === 'warmup') setCoach(st.duo ? `Aquecimento: cada um passa a mão pela sua bola, de baixo para cima, ${WARM_N} vezes.`
     : st.mode === 'cam' ? `Aquecimento 1 de ${WARM_N}: passe a mão pela bola, de baixo para cima.`
     : st.gauge ? `Aquecimento 1 de ${WARM_N}: aperte ${key} com o marcador na faixa clara.`
@@ -904,7 +911,7 @@ function finishDuo() {   // quem fez mais pontos leva a partida; as vitórias so
 }
 function quitToStart() {
   st.paused = false; st.placing = null; delete stage.dataset.placing; closeSettings(true);
-  if (camOn()) { stopCamera(); return; }   // desligar a câmera já leva ao início
+  if (camOn()) { stopCamera('sair para o início'); return; }   // desligar a câmera já leva ao início
   st.mode = 'none'; st.phase = 'attract'; st.balls = []; teeSpawn(0.3); st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1; phaseChanged();
 }
 
@@ -1105,9 +1112,19 @@ function openDiag() {   // tela para fotografar: o que a TV, o Android e o jogo 
   lines.push(`Tela: ${innerWidth}×${innerHeight} @${window.devicePixelRatio || 1}; qualidade ${st.q}; ${Math.round(1 / Math.max(realFrame, 0.001))} quadros/s`);
   lines.push('Desenho: ' + gpuName());
   const text = lines.join('\n');
-  $('diag-text').textContent = text;
   text.split('\n').forEach((l) => appLog('diag: ' + l));
+  diagBody = text; diagHist = false; $('btn-diag-hist').hidden = !(APP && typeof APP.historico === 'function'); showDiag();
   st.diag = true; closeSettings(true); syncPanels(); focusFirst($('diag'));
+}
+// O app anota o que acontece com a câmera e com a tela (ligou, parou, por quê, voltou): é a segunda página do diagnóstico
+let diagBody = '', diagHist = false;
+function showDiag() {
+  const hist = diagHist ? appCall('historico') : '';
+  $('diag-title').textContent = diagHist ? 'Histórico da câmera (o mais recente em cima)' : 'Diagnóstico da câmera';
+  $('diag-text').textContent = diagHist ? (typeof hist === 'string' && hist ? hist : 'Nada anotado ainda.') : diagBody;
+  $('diag-text').classList.toggle('hist', diagHist);
+  $('btn-diag-hist').textContent = diagHist ? 'Ver o diagnóstico' : 'Ver o histórico';
+  $('diag').scrollTop = 0;
 }
 function closeDiag() { st.diag = false; syncPanels(); }
 function goBack() {   // tecla Esc no computador, botão Voltar no controle da TV; devolve false quando não há mais para onde voltar
@@ -1126,15 +1143,33 @@ let camStream = null, camPoll = false, camSeen = 0, lastVT = -1, tCam = 0, lastM
 let camStarting = false, camError = '', camCount = -1;   // a última falha fica guardada para o diagnóstico
 let camDt = 1 / 30, camFrames = 0, dimTold = false;   // intervalo entre quadros da câmera, quantos já chegaram e se o aviso de pouca luz já foi dado
 let camNative = false, natSeq = 0, natRGBA = null, natTried = false;   // câmera lida pelo app de TV, quando o WebView não enxerga a do Android
+let camLost = 0, camAsked = 0;   // camLost: quando chegou o último quadro antes de a imagem da câmera do app parar (0 = está chegando)
+const LOST_TEXT = 'A câmera parou de mandar imagem. O jogo espera ela voltar…';
+function camGone() {   // a câmera do app parou de mandar imagem: o jogo fica parado, sem contar tempo, enquanto o app a religa
+  camLost = camSeen || performance.now() / 1000; camAsked = 0;
+  appLog('câmera: a imagem parou; o jogo espera'); appNote('jogo: a imagem da câmera parou; esperando ela voltar');
+  $('coach').textContent = LOST_TEXT;
+}
+function camBack(wall) {   // voltou: o sensor recomeça do zero e as bolas chegam de novo
+  const out = wall - camLost, secs = dec(out); camLost = 0;
+  appLog(`câmera: imagem de volta depois de ${secs} s`); appNote(`jogo: a imagem da câmera voltou depois de ${secs} s`);
+  S.primed = false; S.heat.fill(0); lastMedia = lastWall = -1; dotsDirty = true;
+  nat.t0 = wall; nat.frames = nat.polls = nat.ms = nat.win = 0;
+  $('coach').textContent = st.coachBase; st.hintUntil = 0;
+  if (st.placing) { placeCoach(); return; }   // no meio do posicionamento, volta a instrução das setas
+  // parada longa quer dizer câmera religada: numa TV de câmera retrátil ela ainda está subindo, e a imagem mexe inteira até parar
+  if (st.mode === 'cam' && (st.phase === 'warmup' || st.phase === 'ready' || st.phase === 'playing')) { teeSpawn(out > 3 ? 2.5 : 0.5); hint(out > 3 ? 'A câmera voltou. As bolas já chegam.' : 'A câmera voltou. Pode continuar.', 2.6); }
+}
 const dec = (v) => v.toFixed(1).replace('.', ',');
 const nat = { t0: 0, frames: 0, polls: 0, ms: 0, rate: 0, cost: 0, win: 0 };   // de 2 em 2 s: quantos quadros a página recebeu do app e quanto custou cada consulta
 const camOn = () => !!camStream || camNative;
 const NOTE0 = $('start-note').textContent;
 function startNote(text, warn) { const n = $('start-note'); n.textContent = text; n.classList.toggle('warn', !!warn); }
-function camFail(name) {
+function camFail(name, wasDuo) {
   setTimeout(() => { st.askedCam = 0; try { sessionStorage.removeItem(ASK); } catch (e) { /* sem armazenamento */ } }, 2500);   // se a página recarregar antes disso, a permissão acabou de ser dada
   appLog('câmera recusada: ' + name);
   const missing = name === 'NotFoundError' || name === 'OverconstrainedError';
+  const lost = name === 'semImagem';   // a câmera existe e vinha funcionando: a tela inicial segue oferecendo os jogos com câmera
   camError = name || 'desconhecido'; camCount = -1;
   if (missing && !natTried) appCall('anotarSemCamera');   // o WebView guarda a lista de câmeras: a próxima tentativa reabre o jogo para ele procurar de novo (se o Android tem a câmera, reabrir não muda nada)
   const tail = TV ? ' Dá para jogar com o controle remoto.' : ' Dá para jogar com mouse ou toque.';
@@ -1142,17 +1177,22 @@ function camFail(name) {
       : APP ? 'A TV não entregou nenhuma câmera ao jogo. Tente "Ligar a câmera" de novo; se a câmera for USB, confira o cabo e a tampa.'
       : TV ? 'A TV não mostrou nenhuma câmera ao jogo. Confira se ela está conectada e com a tampa aberta.' : 'Não encontrei uma câmera neste aparelho.')
     : name === 'NotReadableError' ? 'A câmera está em uso por outro programa. Feche-o e tente de novo.'
-    : name === 'semImagem' ? 'A câmera parou de mandar imagem. Tente "Ligar a câmera" de novo.'
+    : lost ? (APP ? 'A câmera parou de mandar imagem. Ligue de novo para continuar; o motivo fica anotado no histórico do Diagnóstico da câmera.' : 'A câmera parou de mandar imagem. Tente "Ligar a câmera" de novo.')
     : TV ? 'A TV não liberou a câmera para o jogo. Confira a permissão de câmera do app nas configurações da TV.'
     : 'A câmera não está disponível aqui. Ela pede permissão no navegador e não funciona nos aplicativos do Claude para celular: abra o jogo no navegador do computador.';
-  startNote(text + tail, true);
-  if (TV && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {   // na TV, um diagnóstico que dá para ler em voz alta
+  startNote(lost && APP ? text : text + tail, true);
+  if (TV && !lost && navigator.mediaDevices && navigator.mediaDevices.enumerateDevices) {   // na TV, um diagnóstico que dá para ler em voz alta
     navigator.mediaDevices.enumerateDevices().then((list) => {
       camCount = list.filter((d) => d.kind === 'videoinput').length;
       if (!APP) startNote(`${text} (Erro: ${camError}; câmeras vistas: ${camCount}.)${tail}`, true);   // no app, esses detalhes ficam na tela de diagnóstico
     }).catch(() => {});
   }
-  if (APP) { $('btn-diag').hidden = false; $('start').classList.add('failed'); }
+  if (APP) { $('btn-diag').hidden = false; $('start').classList.toggle('failed', !lost); $('start').classList.toggle('lost', lost); }
+  if (lost) {   // o botão em foco é o do jogo que estava em andamento
+    $('btn-cam').className = 'cta'; $('btn-ptr').className = 'ghost';
+    (wasDuo ? $('btn-duo') : $('btn-cam')).focus({ preventScroll: true });
+    return;
+  }
   $('btn-ptr').className = 'cta'; $('btn-cam').className = 'ghost';
   $('btn-ptr').focus({ preventScroll: true });
 }
@@ -1189,7 +1229,7 @@ async function openCamera() {
   }
   if (st.phase !== 'attract' || st.mode !== 'none') { stream.getTracks().forEach((t) => t.stop()); camSettled(); return; }   // enquanto a câmera não vinha, a pessoa começou a jogar de outro jeito
   camStream = stream; video.srcObject = stream;
-  stream.getVideoTracks().forEach((t) => t.addEventListener('ended', stopCamera));
+  stream.getVideoTracks().forEach((t) => t.addEventListener('ended', () => stopCamera('a câmera encerrou a imagem')));
   if (IN_APP) { const info = stream.getVideoTracks()[0]; appLog('câmera ligada: ' + (info ? info.label + ' ' + JSON.stringify(info.getSettings()) : 'sem trilha')); }
   try { await video.play(); } catch (e) { /* o quadro chega assim mesmo */ }
   cameraStarted();
@@ -1201,6 +1241,7 @@ async function openCamera() {
 }
 function camSettled() {   // o pedido de câmera terminou bem: some o aviso de espera e a marca de "pergunta em aberto"
   st.askedCam = 0; camError = ''; natTried = false; startNote(NOTE0, false);
+  $('start').classList.remove('failed', 'lost'); $('btn-diag').hidden = true; $('btn-cam').className = 'cta'; $('btn-ptr').className = 'ghost';   // a tela inicial volta a ser a de quem tem câmera
   try { sessionStorage.removeItem(ASK); } catch (e) { /* sem armazenamento */ }
 }
 function cameraStarted() {   // a câmera está entregando imagem, venha ela do navegador ou do app
@@ -1235,11 +1276,13 @@ async function openNative() {   // o app abre a câmera pelo Android e a página
   cameraStarted();
   return true;
 }
-function stopCamera() {
+function stopCamera(why) {
+  if (camOn()) appNote('jogo: desligou a câmera' + (typeof why === 'string' && why ? ` (${why})` : ''));
   if (camStream) camStream.getTracks().forEach((t) => t.stop());
   if (camNative) appCall('cameraNativaDesligar');
-  camStream = null; camNative = false; camPoll = false; video.srcObject = null;
+  camStream = null; camNative = false; camPoll = false; camLost = 0; video.srcObject = null;
   if (st.mode === 'cam') {
+    try { localStorage.removeItem(DUO_ASK); } catch (e) { /* sem armazenamento */ }   // o jogo com câmera acabou: o pedido de dois não vale para a próxima vez
     st.mode = 'none'; st.phase = 'attract'; st.paused = false; st.placing = null; delete stage.dataset.placing;
     setDuo(false); teeSpawn(0.3); st.demo.t = 0; st.demo.next = 0.9; st.demo.swipeAt = -1;
     closeSettings(true); phaseChanged();
@@ -1278,6 +1321,7 @@ function nativeFrame(wall) {   // quadro da câmera lida pelo app: tons de cinza
   }
 }
 function frameIn(rgba, wall, media) {   // um quadro novo da câmera, já na grade do jogo
+  if (camLost) camBack(wall);
   camSeen = wall;
   // relógio das amostras: o tempo do quadro quando ele é coerente com o relógio da página, senão o da página
   let dt = lastWall < 0 ? 0 : wall - lastWall;
@@ -1656,7 +1700,7 @@ function update(dt) {
     refreshCamera();
   }
   if (st.mode !== 'cam') { wallAcc += dt; if (wallAcc >= 1 / 30) { wallAcc = 0; idleWall(); } }
-  if (st.paused || st.placing) return;   // em pausa, ou escolhendo o lugar da bola, o jogo fica parado
+  if (st.paused || st.placing || camLost) return;   // em pausa, escolhendo o lugar da bola ou esperando a câmera voltar, o jogo fica parado
 
   st.clock += dt; st.gaugeT += dt;
   if (st.hintUntil && st.clock >= st.hintUntil) { st.hintUntil = 0; $('coach').textContent = st.coachBase; }
@@ -1775,13 +1819,14 @@ $('btn-rewarm2').addEventListener('click', () => { audioInit(); beginWarmup('cam
 $('btn-diag').addEventListener('click', openDiag);
 $('btn-diag2').addEventListener('click', openDiag);
 $('btn-diag-close').addEventListener('click', closeDiag);
+$('btn-diag-hist').addEventListener('click', () => { diagHist = !diagHist; showDiag(); });
 $('btn-diag-retry').addEventListener('click', () => { if (APP && typeof APP.reiniciar === 'function') appCall('reiniciar', true); else { closeDiag(); startCamera(); } });
 if (APP) $('btn-diag2').hidden = false;
 $('btn-ptr').addEventListener('click', () => { audioInit(); if (TV) { st.mode = 'ptr'; st.gauge = true; startRound(); } else beginWarmup('ptr'); });
 $('btn-again').addEventListener('click', () => { audioInit(); startRound(); });
 $('btn-rewarm').addEventListener('click', () => { audioInit(); beginWarmup(st.mode === 'none' ? 'ptr' : st.mode); });
 $('btn-recal').addEventListener('click', () => { if (st.mode !== 'none') beginWarmup(st.mode); else closeSettings(); });
-$('btn-camoff').addEventListener('click', stopCamera);
+$('btn-camoff').addEventListener('click', () => stopCamera('botão Desligar'));
 $('btn-sound').addEventListener('click', toggleSound);
 $('btn-sound2').addEventListener('click', toggleSound);
 $('btn-settings').addEventListener('click', () => { if ($('settings').hidden) openSettings(); else closeSettings(); });
@@ -1827,7 +1872,7 @@ document.addEventListener('keydown', (e) => {
 });
 window.addEventListener('pagehide', () => { if (camStream) camStream.getTracks().forEach((t) => t.stop()); if (camNative) appCall('cameraNativaDesligar'); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (IN_APP && camOn()) stopCamera(); }   // o app saiu da frente: a câmera desliga
+  if (document.hidden) { if (IN_APP && camOn()) stopCamera('o jogo saiu da tela'); }   // o app saiu da tela: a câmera desliga
   else { camSeen = performance.now() / 1000; lastWall = -1; }          // de volta à aba: o relógio dos quadros recomeça
 });
 const fullBtn = $('btn-full');   // tela cheia: só por clique, e o navegador pode recusar
@@ -1847,8 +1892,16 @@ function loop(now) {
     if (camStream && !camPoll && now / 1000 - camSeen > 1.2 && video.readyState >= 2) camPoll = true;
     if (camPoll && camStream && video.currentTime !== lastVT) { lastVT = video.currentTime; cameraFrame(now / 1000, video.currentTime); }
     if (camNative) {
+      if (gap > 1 && !camLost) camSeen = now / 1000;   // a própria página ficou um tempo sem desenhar: a espera pela câmera conta daqui
       nativeFrame(now / 1000);
-      if (now / 1000 - camSeen > 5) { stopCamera(); camFail('semImagem'); }   // a câmera do app parou de mandar quadros
+      const since = now / 1000 - camSeen;
+      if (since > 1.5 && !camLost) camGone();
+      if (camLost && $('coach').textContent !== LOST_TEXT) $('coach').textContent = LOST_TEXT;   // o aviso fica até a imagem voltar
+      if (camLost && now - camAsked > 400) {   // enquanto espera, pergunta ao app como vai a câmera: "religando" pede paciência, "erro" encerra
+        camAsked = now;
+        const state = appCall('cameraNativaEstado'), text = typeof state === 'string' ? state : '';
+        if (text.indexOf('erro') === 0 || since > (text.indexOf('religando') === 0 ? 30 : 9)) { const duo = st.duo; stopCamera(`sem imagem há ${Math.round(since)} s`); camFail('semImagem', duo); }
+      }
     }
     update(dt); render();
     if (dt > 0) { frameTime += (dt - frameTime) * 0.05; realFrame += (Math.min(gap, 1) - realFrame) * 0.05; }   // o segundo é o ritmo de verdade, para o diagnóstico

@@ -30,6 +30,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Antes de compilar: o que o app faz quando a câmera cai no meio do jogo, conferido com uma câmera de mentira.
+      - name: Testar a lógica da câmera (sem Android)
+        run: bash tools/teste_camera.sh
+
       - name: Trazer as fontes do jogo para dentro do app
         run: python3 tools/baixar_fontes.py app/src/main/assets/fonts
 
@@ -78,7 +82,7 @@ jobs:
 
       - name: Testar num emulador de Android TV
         continue-on-error: true
-        timeout-minutes: 25
+        timeout-minutes: 15   # o teste leva uns 7 minutos; o limite existe porque o emulador às vezes demora a fechar
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30

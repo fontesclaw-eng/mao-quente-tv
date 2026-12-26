@@ -155,6 +155,143 @@ else
   echo "::notice::Sem câmera no emulador: o modo de dois jogadores não foi aberto aqui"
 fi
 
+# A câmera que para no meio do jogo. O teste força os dois defeitos de mentira de CameraNativa: um erro avisado pela
+# câmera depois de alguns quadros (4) e a imagem que deixa de chegar sem aviso nenhum (5). Nos dois, o app tem de
+# religar a câmera sozinho, a página tem de voltar a receber quadros e o jogo não pode cair na tela inicial.
+# Depois de cada um, o teste abre o diagnóstico (Voltar > Ajustes > último botão) e, nele, o histórico.
+abre_diagnostico() {   # da partida até a tela de diagnóstico
+  tecla KEYCODE_BACK 1.5
+  tecla KEYCODE_DPAD_DOWN
+  tecla KEYCODE_DPAD_DOWN
+  tecla KEYCODE_DPAD_CENTER 1.5          # Ajustes
+  tecla KEYCODE_DPAD_UP                  # dá a volta até o último botão: Diagnóstico da câmera
+  tecla KEYCODE_DPAD_CENTER 2
+}
+recebendo="diag: Jogo: câmera ligada, lida pelo app; a página recebe [1-9][0-9]* quadros/s"
+n=15
+for caminho in 4 5; do
+  case "$caminho" in
+    4) nome="erro avisado pela câmera"; parou="histórico: câmera: parou no meio do jogo (erro de mentira" ;;
+    *) nome="imagem que deixa de chegar"; parou="histórico: câmera: parou no meio do jogo (a imagem parou de chegar" ;;
+  esac
+  if [ "$camera_do_emulador" != 1 ]; then echo "::notice::Sem câmera no emulador: a câmera que para no meio do jogo ($nome) não foi exercitada aqui"; continue; fi
+  adb shell am force-stop "$APP"
+  prontos=$(conta "pronto, tela")
+  paradas=$(conta "$parou")
+  voltas=$(conta "histórico: câmera: imagem de volta")
+  esperas=$(conta "câmera: a imagem parou; o jogo espera")
+  retomadas=$(conta "câmera: imagem de volta depois de")
+  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa "$caminho" > /dev/null
+  if espera 40 "pronto, tela" "$prontos" && espera 60 "$parou" "$paradas" && espera 40 "histórico: câmera: imagem de volta" "$voltas"; then
+    echo "OK: câmera que para no meio do jogo ($nome): o app religou a câmera sozinho ($(grep -o 'histórico: câmera: imagem de volta.*' "$OUT/registro.txt" | tail -n 1))"
+    inicios=$(conta "fase attract")
+    recusas=$(conta "câmera recusada")
+    if [ "$caminho" = 5 ]; then   # aqui a imagem falta por vários segundos: a página tem de avisar, esperar e retomar
+      confere 5 "câmera: a imagem parou; o jogo espera" "$esperas" "sem imagem, a partida espera parada em vez de voltar ao início"
+      confere 10 "câmera: imagem de volta depois de" "$retomadas" "a partida retoma quando a imagem volta"
+    fi
+    sleep 7                              # duas janelas de 2 s da contagem de quadros da página, já depois da religada
+    diags=$(conta "$recebendo")
+    abre_diagnostico
+    confere 6 "$recebendo" "$diags" "depois de religada ($nome), a página continua recebendo quadros do app"
+    foto "$n-diagnostico-depois-de-religar"
+    tecla KEYCODE_DPAD_RIGHT             # do botão "Procurar a câmera de novo" para "Ver o histórico"
+    tecla KEYCODE_DPAD_CENTER 1.5
+    foto "$((n + 1))-historico"
+    if [ "$(conta "fase attract")" -gt "$inicios" ] || [ "$(conta "câmera recusada")" -gt "$recusas" ]; then
+      echo "::error::Falhou no emulador: depois de religada ($nome), o jogo voltou à tela inicial"
+      falhas=$((falhas + 1))
+    else
+      echo "OK: depois de religada ($nome), o jogo seguiu na partida, sem voltar à tela inicial"
+    fi
+  else
+    echo "::error::Falhou no emulador: câmera que para no meio do jogo ($nome): $(grep -o 'histórico: câmera:.*' "$OUT/registro.txt" | tail -n 2 | tr '\n' ' ')"
+    falhas=$((falhas + 1))
+  fi
+  n=$((n + 2))
+done
+
+# Outra janela por cima do jogo, sem tirá-lo da tela: no Android TV, as Configurações abrem num painel de lado, por
+# cima do app. Para o Android o jogo fica "em pausa", mas continua visível: a câmera tem de seguir ligada e o jogo não
+# pode voltar à tela inicial. Se neste emulador a janela cobrir a tela inteira, o Android tira o jogo da tela, a
+# câmera desliga de propósito, e o teste só informa.
+if [ "$camera_do_emulador" = 1 ]; then
+  adb shell am force-stop "$APP"
+  prontos=$(conta "pronto, tela")
+  ritmos=$(conta "pelo app em .* s: [1-9][0-9]* quadros")
+  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa 0 > /dev/null
+  if espera 40 "pronto, tela" "$prontos" && espera 40 "pelo app em .* s: [1-9][0-9]* quadros" "$ritmos"; then
+    cobertas=$(conta "histórico: outra janela passou por cima do jogo")
+    saidas=$(conta "histórico: o jogo saiu da tela")
+    desligadas=$(conta "histórico: câmera: desligada")
+    inicios=$(conta "fase attract")
+    frentes=$(conta "histórico: o jogo voltou para a frente")
+    adb shell am start -a android.settings.SETTINGS > /dev/null 2>&1
+    if espera 15 "histórico: outra janela passou por cima do jogo" "$cobertas"; then
+      sleep 6
+      foto 19-outra-janela-por-cima
+      adb shell dumpsys window 2>/dev/null | grep -m 1 mCurrentFocus | sed 's/^ */   janela em foco: /'
+      adb shell dumpsys media.camera 2>/dev/null | grep -A 3 "Active Camera Clients" | sed 's/^/   câmeras em uso no Android: /'
+      if [ "$(conta "histórico: o jogo saiu da tela")" -gt "$saidas" ]; then
+        echo "::notice::A janela de teste cobriu a tela inteira neste emulador e o Android tirou o jogo da tela: a pausa passageira não foi exercitada"
+      elif [ "$(conta "histórico: câmera: desligada")" -gt "$desligadas" ] || [ "$(conta "fase attract")" -gt "$inicios" ]; then
+        echo "::error::Falhou no emulador: com outra janela por cima do jogo, a câmera desligou ou o jogo voltou ao início"
+        falhas=$((falhas + 1))
+      else
+        echo "OK: com outra janela por cima do jogo, a câmera segue ligada e o jogo não volta ao início"
+        tecla KEYCODE_BACK 2               # fecha a janela de cima
+        if espera 10 "histórico: o jogo voltou para a frente" "$frentes"; then
+          sleep 5
+          diags=$(conta "$recebendo")
+          abre_diagnostico
+          confere 6 "$recebendo" "$diags" "de volta à frente, a página continua recebendo quadros do app"
+          foto 20-depois-da-outra-janela
+        else
+          echo "::notice::A janela de teste não fechou com um Voltar (veja a foto 19): a volta do jogo à frente não foi conferida"
+        fi
+      fi
+    else
+      echo "::notice::Não deu para abrir outra janela por cima do jogo neste emulador: a pausa passageira não foi exercitada"
+    fi
+  else
+    echo "::notice::A câmera lida pelo app não ligou para o teste da outra janela por cima: $(grep -o 'câmera pelo app.*' "$OUT/registro.txt" | tail -n 1)"
+  fi
+fi
+
+# O processo da página do jogo cai com a câmera ligada (numa TV de pouca memória, o Android às vezes o encerra).
+# O teste derruba esse processo por fora: o app tem de anotar a queda e recomeçar já com a câmera ligada.
+# Derrubar um processo pede permissão de administrador no emulador; sem ela, o teste só informa.
+if [ "$camera_do_emulador" = 1 ]; then
+  adb shell am force-stop "$APP"
+  prontos=$(conta "pronto, tela")
+  ritmos=$(conta "pelo app em .* s: [1-9][0-9]* quadros")
+  adb shell am start -W -n "$APP/.MainActivity" --ez ligar true --ei camera_nativa 0 > /dev/null
+  if espera 40 "pronto, tela" "$prontos" && espera 40 "pelo app em .* s: [1-9][0-9]* quadros" "$ritmos"; then
+    quedas=$(conta "histórico: o processo da página do jogo caiu")
+    recomecos=$(conta "recomeçando com a câmera, depois da queda da página")
+    ligadas=$(conta "câmera ligada pelo app")
+    adb root > /dev/null 2>&1 || true
+    sleep 3
+    adb wait-for-device
+    pagina=$(adb shell ps -A 2>/dev/null | grep sandboxed_process | awk '{print $2}' | head -n 1 | tr -d '\r')
+    if [ -n "$pagina" ]; then adb shell kill -9 "$pagina" > /dev/null 2>&1 || true; fi
+    if [ -n "$pagina" ] && espera 20 "histórico: o processo da página do jogo caiu" "$quedas"; then
+      if espera 30 "recomeçando com a câmera, depois da queda da página" "$recomecos" && espera 40 "câmera ligada pelo app" "$ligadas"; then
+        echo "OK: o processo da página caiu com a câmera ligada, e o app anotou a queda e recomeçou com a câmera"
+      else
+        echo "::error::Falhou no emulador: o processo da página caiu e o app não recomeçou com a câmera"
+        falhas=$((falhas + 1))
+      fi
+      sleep 4
+      foto 21-depois-da-queda-da-pagina
+    else
+      echo "::notice::Não deu para derrubar o processo da página neste emulador (processo: ${pagina:-não encontrado}): a volta depois da queda não foi exercitada"
+    fi
+  else
+    echo "::notice::A câmera lida pelo app não ligou para o teste da queda da página"
+  fi
+fi
+
 adb logcat -d > "$OUT/registro-completo.txt" 2>/dev/null || true
 registro
 echo "----- registro do app -----"

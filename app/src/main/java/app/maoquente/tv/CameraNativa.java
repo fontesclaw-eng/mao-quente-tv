@@ -32,7 +32,11 @@ import java.util.List;
  * A página busca o quadro mais recente quando quer. Nada é guardado nem sai do aparelho.
  *
  * São dois caminhos: a Camera2, que é a de hoje, e a API antiga de câmera como reserva. Se a Camera2 der
- * erro ou ficar alguns segundos sem entregar imagem, o app passa sozinho para a antiga.
+ * erro ou ficar alguns segundos sem entregar imagem ao ligar, o app passa sozinho para a antiga.
+ *
+ * Se a câmera vinha entregando imagem e para no meio do jogo (ela avisa um erro, é desconectada, ou a imagem
+ * simplesmente deixa de chegar), o app a religa pelo mesmo caminho. Poucas vezes: uma câmera retrátil sobe e
+ * desce a cada religada, e não deve ficar nesse vaivém. Tudo isso fica anotado no Historico.
  */
 @SuppressWarnings("deprecation")   // a API antiga de câmera é a reserva de propósito
 final class CameraNativa {
@@ -40,10 +44,24 @@ final class CameraNativa {
     static final int SO_ANTIGA = 1;        // os três de baixo existem para o teste automático exercitar cada caminho
     static final int SO_NOVA = 2;
     static final int TESTE_DA_TROCA = 3;   // como o automático, mas fingindo que a Camera2 abre e não entrega imagem
+    static final int TESTE_DA_QUEDA = 4;   // como o automático, mas com um erro de mentira da câmera depois de alguns quadros
+    static final int TESTE_DA_PARADA = 5;  // como o automático, mas a imagem deixa de chegar depois de alguns quadros
 
     private static final String TAG = "MaoQuente";
     private static final long ESPERA_DA_IMAGEM = 8000;      // sem imagem da Camera2 depois disso, vale a reserva (uma câmera retrátil leva alguns segundos para subir)
+    private static final long ESPERA_DA_ANTIGA = 12000;     // a reserva espera mais: é a última chance, e a câmera retrátil pode ter descido na troca
     private static final long FOLGA_ENTRE_CAMINHOS = 700;   // tempo para o sistema soltar a câmera antes de reabri-la
+    private static final long PARADA = 3000;                // imagem que vinha chegando e some por mais que isso: a câmera parou
+    private static final long VOLTA_DO_VIGIA = 1000;        // de quanto em quanto tempo o vigia confere se a imagem continua chegando
+    private static final long FOLGA_DA_RELIGADA = 1200;     // entre fechar a câmera que parou e abri-la de novo
+    private static final int MAX_RELIGADAS = 2;             // religadas seguidas dentro da janela abaixo; depois disso o app desiste e avisa
+    private static final long JANELA_DAS_RELIGADAS = 120000;
+    private static final int MAX_NA_LONGA = 6;              // e dentro de meia hora: uma câmera que cai sem parar não fica no sobe e desce
+    private static final long JANELA_LONGA = 30 * 60000;
+    private static final int MAX_RODADAS = 2;               // na religada, se a câmera nem aparece para o Android, o app espera e tenta de novo este tanto de vezes
+    private static final long ESPERA_DA_RODADA = 4000;
+    private static final long RODADA_RAPIDA = 6000;         // só há nova rodada se a anterior falhou depressa (câmera ausente); câmera que abre e fica muda não melhora insistindo
+    private static final int QUADROS_DO_TESTE = 40;         // nos testes da queda e da parada, quantos quadros chegam antes do defeito de mentira
 
     /** Para a tela de diagnóstico e para a página saber como foi. Começa com "erro" quando nenhum caminho deu certo. */
     static volatile String estado = "desligada";
@@ -53,13 +71,32 @@ final class CameraNativa {
 
     // Tudo daqui até "contadosDesde" só é lido ou mudado com a trava na mão.
     private int geracao;              // muda a cada ligar e desligar: avisos atrasados de uma câmera anterior se reconhecem e saem
+    private int abertura;             // muda a cada tentativa de abrir a câmera, e quando a tentativa acaba: avisos dela que chegarem depois saem
+    private int numeroNaAbertura;     // quanto valia "numero" quando a tentativa atual começou: se cresceu, ela já entregou imagem
+    private boolean encerrada;        // a câmera não ligou, ou parou e não voltou: nada mais acontece até um novo "ligar"
+    private boolean religando;        // a câmera parou no meio do jogo e está sendo reaberta
+    private boolean suspeita;         // o vigia viu a imagem parada na volta anterior
+    private long ligadaEm;            // relógio do aparelho no "ligar"
+    private long ultimoQuadro;        // no último quadro reduzido
+    private long parouEm;             // quando a câmera parou no meio do jogo
+    private int religadas;            // quantas vezes foi religada desde "religadasDesde"
+    private long religadasDesde;
+    private int religadasNaLonga;     // e desde "longaDesde"
+    private long longaDesde;
+    private int rodadas;              // rodadas a mais já gastas na religada em curso
+    private long rodadaDesde;         // quando começou a rodada em curso
+    private boolean rodadaPelaAntiga; // por qual caminho a religada em curso reabre a câmera
+    private boolean rodadaComReserva;
+    private int teste;                // TESTE_DA_QUEDA ou TESTE_DA_PARADA enquanto o defeito de mentira ainda não aconteceu
+    private float brilhoHabitual = -1;   // média lenta do brilho da imagem, para notar quando ela escurece de repente
+    private int forasDoHabitual;
+    private boolean escureceu;
     private HandlerThread fio;
     private CameraDevice aparelho;
     private CameraCaptureSession sessao;
     private ImageReader leitor;
     private android.hardware.Camera antiga;
     private SurfaceTexture textura;
-    private boolean novaFalhou;
     private boolean novaMuda;         // só no teste da troca: os quadros da Camera2 são jogados fora
     private String descricao = "";    // por exemplo "Camera2, /dev/video0, 640×480"
     private String ressalva = "";     // por que a Camera2 falhou, quando a imagem vem da API antiga
@@ -91,41 +128,184 @@ final class CameraNativa {
      * "tela" é quanto a tela está girada (0 numa TV).
      */
     void ligar(final int caminho, final int tela) {
-        desligar();
+        desligar("para ligar de novo");
         final int minha;
         final Handler mao;
+        final boolean comReserva = caminho != SO_NOVA;
         synchronized (trava) {
             minha = ++geracao;
             fio = new HandlerThread("camera-do-app");
             fio.start();
             mao = new Handler(fio.getLooper());
-            novaFalhou = false;
             novaMuda = caminho == TESTE_DA_TROCA;
+            teste = caminho == TESTE_DA_QUEDA || caminho == TESTE_DA_PARADA ? caminho : 0;
             descricao = "";
             ressalva = "";
             tropeco = "";
             numero = 0;
+            numeroNaAbertura = 0;
             gradeL = 0;
             gradeA = 0;
             contados = 0;
-            contadosDesde = SystemClock.elapsedRealtime();
+            ligadaEm = SystemClock.elapsedRealtime();
+            contadosDesde = ligadaEm;
+            ultimoQuadro = 0;
+            encerrada = false;
+            religando = false;
+            suspeita = false;
+            religadas = 0;
+            religadasDesde = ligadaEm;
+            religadasNaLonga = 0;
+            longaDesde = ligadaEm;
+            rodadas = 0;
+            rodadaDesde = ligadaEm;
+            brilhoHabitual = -1;
+            forasDoHabitual = 0;
+            escureceu = false;
         }
         estado = "abrindo";
+        Historico.anotar("câmera: ligando");
         mao.post(() -> {
             if (caminho == SO_ANTIGA) abrirAntiga(minha, mao, tela, 0);
-            else abrirNova(minha, mao, tela, caminho != SO_NOVA);
+            else abrirNova(minha, mao, tela, comReserva);
         });
+        vigiar(minha, mao, tela, comReserva);
     }
 
-    private boolean vale(int minha) {
+    /** Há uma câmera ligada, abrindo ou sendo religada. */
+    boolean ligada() {
         synchronized (trava) {
-            return geracao == minha;
+            return fio != null;
         }
+    }
+
+    /** "religando: " enquanto a câmera que parou está sendo reaberta: é por esse começo que a página sabe que deve esperar. */
+    private String volta() {
+        synchronized (trava) {
+            return religando ? "religando: " : "";
+        }
+    }
+
+    /* ---------- quando a câmera para no meio do jogo ---------- */
+
+    /** Uma vez por segundo: a imagem que vinha chegando parou? Parada em duas voltas seguidas, a câmera é religada. */
+    private void vigiar(final int minha, final Handler mao, final int tela, final boolean comReserva) {
+        mao.postDelayed(() -> {
+            final boolean parou;
+            final boolean pelaAntiga;
+            final int esta;
+            synchronized (trava) {
+                if (geracao != minha || encerrada) return;
+                boolean parada = !religando && numero > numeroNaAbertura && SystemClock.elapsedRealtime() - ultimoQuadro > PARADA;
+                parou = parada && suspeita;   // a segunda volta dá tempo de um quadro atrasado na fila ser lido antes de qualquer decisão
+                suspeita = parada;
+                pelaAntiga = antiga != null;
+                esta = abertura;
+            }
+            if (parou) {
+                if (pelaAntiga) falhaDaAntiga(minha, esta, mao, tela, "a imagem parou de chegar");
+                else falhaDaNova(minha, esta, mao, tela, comReserva, "a imagem parou de chegar");
+            }
+            vigiar(minha, mao, tela, comReserva);
+        }, VOLTA_DO_VIGIA);
+    }
+
+    /** A câmera vinha entregando imagem e parou: reabre pelo mesmo caminho, a não ser que já tenha sido religada demais há pouco. */
+    private void religar(final int minha, final Handler mao, final int tela, final boolean comReserva, final boolean pelaAntiga, String motivo) {
+        final boolean demais;
+        final int antes;
+        synchronized (trava) {
+            if (geracao != minha || encerrada) return;
+            long agora = SystemClock.elapsedRealtime();
+            if (agora - religadasDesde > JANELA_DAS_RELIGADAS) {
+                religadas = 0;
+                religadasDesde = agora;
+            }
+            if (agora - longaDesde > JANELA_LONGA) {
+                religadasNaLonga = 0;
+                longaDesde = agora;
+            }
+            antes = Math.max(religadas, religadasNaLonga);
+            religadas++;
+            religadasNaLonga++;
+            demais = religadas > MAX_RELIGADAS || religadasNaLonga > MAX_NA_LONGA;
+            if (!religando) parouEm = agora;
+            religando = !demais;
+            encerrada = demais;
+            suspeita = false;
+            teste = 0;
+            rodadas = 0;
+            rodadaPelaAntiga = pelaAntiga;
+            rodadaComReserva = comReserva;
+        }
+        if (demais) {
+            estado = "erro: a câmera parou (" + motivo + ") depois de religada " + antes + " vezes";
+            Log.w(TAG, "câmera pelo app: " + estado);
+            Historico.anotar("câmera: parou de novo (" + motivo + "); já tinha sido religada " + antes + " vezes há pouco e ficou desligada");
+            return;
+        }
+        estado = "religando: " + motivo;
+        Log.w(TAG, "câmera pelo app: " + estado);
+        Historico.anotar("câmera: parou no meio do jogo (" + motivo + "); religando");
+        mao.postDelayed(() -> rodada(minha, mao, tela), FOLGA_DA_RELIGADA);
+    }
+
+    /** Uma rodada da religada: reabre a câmera pelo caminho em que ela vinha funcionando. */
+    private void rodada(int minha, Handler mao, int tela) {
+        final boolean pelaAntiga;
+        final boolean comReserva;
+        synchronized (trava) {
+            if (geracao != minha || encerrada || !religando) return;
+            rodadaDesde = SystemClock.elapsedRealtime();
+            pelaAntiga = rodadaPelaAntiga;
+            comReserva = rodadaComReserva;
+        }
+        if (pelaAntiga) abrirAntiga(minha, mao, tela, 0);
+        else abrirNova(minha, mao, tela, comReserva);
+    }
+
+    /**
+     * Nenhum caminho serviu: a câmera fica desligada, com o motivo à mostra, até a pessoa pedir de novo.
+     * A exceção é a religada em que a câmera nem apareceu para o Android (ela some por alguns segundos quando a ligação
+     * interna da TV com a câmera cai e volta): aí o app espera um pouco e faz outra rodada, poucas vezes.
+     */
+    private void desistir(final int minha, final Handler mao, final int tela, String texto) {
+        final boolean outraRodada;
+        final boolean eraReligada;
+        synchronized (trava) {
+            if (geracao != minha || encerrada) return;
+            eraReligada = religando;
+            outraRodada = religando && rodadas < MAX_RODADAS && SystemClock.elapsedRealtime() - rodadaDesde < RODADA_RAPIDA;
+            if (outraRodada) {
+                rodadas++;
+            } else {
+                encerrada = true;
+                religando = false;
+            }
+        }
+        if (outraRodada) {
+            estado = "religando: a câmera ainda não voltou (" + texto + "); nova tentativa em " + ESPERA_DA_RODADA / 1000 + " s";
+            Log.w(TAG, "câmera pelo app: " + estado);
+            Historico.anotar("câmera: ainda não voltou (" + texto + "); nova tentativa em " + ESPERA_DA_RODADA / 1000 + " s");
+            mao.postDelayed(() -> rodada(minha, mao, tela), ESPERA_DA_RODADA);
+            return;
+        }
+        estado = "erro: " + texto;
+        Log.w(TAG, "câmera pelo app: " + estado);
+        Historico.anotar((eraReligada ? "câmera: não voltou (" : "câmera: não ligou (") + texto + ")");
     }
 
     /* ---------- Camera2 ---------- */
 
     private void abrirNova(final int minha, final Handler mao, final int tela, final boolean comReserva) {
+        final int esta;
+        synchronized (trava) {
+            if (geracao != minha || encerrada) return;
+            esta = ++abertura;
+            numeroNaAbertura = numero;
+            suspeita = false;
+            ressalva = "";   // o motivo de uma falha anterior da Camera2 não vale para esta tentativa
+        }
         try {
             CameraManager gerente = (CameraManager) contexto.getSystemService(Context.CAMERA_SERVICE);
             if (gerente == null) throw new IllegalStateException("serviço de câmera ausente");
@@ -142,7 +322,7 @@ final class CameraNativa {
             final String qual = "Camera2, " + id + ", " + tamanho.getWidth() + "×" + tamanho.getHeight();
             final ImageReader novo = ImageReader.newInstance(tamanho.getWidth(), tamanho.getHeight(), ImageFormat.YUV_420_888, 2);
             synchronized (trava) {
-                if (geracao != minha) {
+                if (geracao != minha || abertura != esta) {
                     novo.close();
                     return;
                 }
@@ -151,45 +331,63 @@ final class CameraNativa {
                 espelhar = lado == null || lado != CameraMetadata.LENS_FACING_BACK;
                 descricao = qual;
             }
-            novo.setOnImageAvailableListener(origem -> quadroDaNova(origem, minha), mao);
-            estado = "abrindo (" + qual + ")";
+            novo.setOnImageAvailableListener(origem -> quadroDaNova(origem, minha, esta, mao, tela, comReserva), mao);
+            estado = volta() + "abrindo (" + qual + ")";
             Log.i(TAG, "câmera pelo app: " + estado);
             gerente.openCamera(id, new CameraDevice.StateCallback() {
                 @Override
                 public void onOpened(CameraDevice aberta) {
-                    configurar(aberta, novo, qual, minha, mao, tela, comReserva);
+                    configurar(aberta, novo, qual, minha, esta, mao, tela, comReserva);
                 }
 
                 @Override
                 public void onDisconnected(CameraDevice aberta) {
                     fechar(aberta);
-                    falhaDaNova(minha, mao, tela, comReserva, "a câmera foi desconectada");
+                    falhaDaNova(minha, esta, mao, tela, comReserva, "a câmera foi desconectada");
                 }
 
                 @Override
                 public void onError(CameraDevice aberta, int codigo) {
                     fechar(aberta);
-                    falhaDaNova(minha, mao, tela, comReserva, "a câmera avisou o erro " + codigo);
+                    falhaDaNova(minha, esta, mao, tela, comReserva, "a câmera avisou o erro " + codigo + nomeDoErro(codigo));
                 }
             }, mao);
             mao.postDelayed(() -> {
                 String ultimo;
                 synchronized (trava) {
-                    if (geracao != minha || novaFalhou || numero > 0) return;
+                    if (geracao != minha || abertura != esta || numero > numeroNaAbertura) return;
                     ultimo = tropeco;
                 }
-                falhaDaNova(minha, mao, tela, comReserva, "sem imagem em " + ESPERA_DA_IMAGEM / 1000 + " s" + (ultimo.isEmpty() ? "" : ", " + ultimo));
+                falhaDaNova(minha, esta, mao, tela, comReserva, "sem imagem em " + ESPERA_DA_IMAGEM / 1000 + " s" + (ultimo.isEmpty() ? "" : ", " + ultimo));
             }, ESPERA_DA_IMAGEM);
         } catch (Throwable e) {
-            falhaDaNova(minha, mao, tela, comReserva, curto(e));
+            falhaDaNova(minha, esta, mao, tela, comReserva, curto(e));
+        }
+    }
+
+    /** Os códigos de erro da Camera2, por extenso, para o histórico. */
+    private static String nomeDoErro(int codigo) {
+        switch (codigo) {
+            case CameraDevice.StateCallback.ERROR_CAMERA_IN_USE:
+                return " (em uso por outro programa)";
+            case CameraDevice.StateCallback.ERROR_MAX_CAMERAS_IN_USE:
+                return " (câmeras demais em uso)";
+            case CameraDevice.StateCallback.ERROR_CAMERA_DISABLED:
+                return " (câmera desativada pela TV)";
+            case CameraDevice.StateCallback.ERROR_CAMERA_DEVICE:
+                return " (falha do aparelho de câmera)";
+            case CameraDevice.StateCallback.ERROR_CAMERA_SERVICE:
+                return " (falha do serviço de câmera do Android)";
+            default:
+                return "";
         }
     }
 
     private void configurar(final CameraDevice aberta, final ImageReader destino, final String qual,
-                            final int minha, final Handler mao, final int tela, final boolean comReserva) {
+                            final int minha, final int esta, final Handler mao, final int tela, final boolean comReserva) {
         boolean atrasada;
         synchronized (trava) {
-            atrasada = geracao != minha || leitor != destino;
+            atrasada = geracao != minha || abertura != esta || leitor != destino;
             if (!atrasada) aparelho = aberta;
         }
         if (atrasada) {   // desligaram, ou a reserva já assumiu, enquanto a câmera abria
@@ -202,38 +400,43 @@ final class CameraNativa {
                 public void onConfigured(CameraCaptureSession pronta) {
                     try {
                         synchronized (trava) {
-                            if (geracao != minha || aparelho != aberta) return;
+                            if (geracao != minha || abertura != esta || aparelho != aberta) return;
                             sessao = pronta;
                         }
                         CaptureRequest.Builder pedido = aberta.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                         pedido.addTarget(destino.getSurface());
                         pronta.setRepeatingRequest(pedido.build(), null, mao);
-                        estado = "ligada (" + qual + "), esperando a primeira imagem";
+                        estado = volta() + "ligada (" + qual + "), esperando a primeira imagem";
                         Log.i(TAG, "câmera pelo app: " + estado);
                     } catch (Throwable e) {
-                        falhaDaNova(minha, mao, tela, comReserva, "pedido de imagens: " + curto(e));
+                        falhaDaNova(minha, esta, mao, tela, comReserva, "pedido de imagens: " + curto(e));
                     }
                 }
 
                 @Override
                 public void onConfigureFailed(CameraCaptureSession recusada) {
-                    falhaDaNova(minha, mao, tela, comReserva, "a câmera recusou a configuração");
+                    falhaDaNova(minha, esta, mao, tela, comReserva, "a câmera recusou a configuração");
                 }
             }, mao);
         } catch (Throwable e) {
-            falhaDaNova(minha, mao, tela, comReserva, "configuração: " + curto(e));
+            falhaDaNova(minha, esta, mao, tela, comReserva, "configuração: " + curto(e));
         }
     }
 
-    /** A Camera2 não serviu: fecha o que ela abriu e, se houver reserva, passa para a API antiga. */
-    private void falhaDaNova(final int minha, final Handler mao, final int tela, boolean comReserva, String motivo) {
+    /**
+     * A tentativa "esta" pela Camera2 não serviu, ou vinha servindo e parou. Fecha o que ela abriu e decide o que vem depois:
+     * se já tinha entregado imagem, a câmera é religada pelo mesmo caminho; se nem chegou a entregar, vale a API antiga.
+     */
+    private void falhaDaNova(final int minha, final int esta, final Handler mao, final int tela, final boolean comReserva, String motivo) {
         final CameraCaptureSession s;
         final CameraDevice a;
         final ImageReader l;
+        final boolean noMeio;
         synchronized (trava) {
-            if (geracao != minha || novaFalhou) return;
-            novaFalhou = true;
-            ressalva = motivo;
+            if (geracao != minha || abertura != esta || encerrada) return;   // aviso atrasado de uma tentativa que já acabou
+            abertura++;                                                      // esta acabou aqui: nenhum outro aviso dela vale
+            noMeio = numero > numeroNaAbertura;
+            if (!noMeio) ressalva = motivo;
             s = sessao;
             a = aparelho;
             l = leitor;
@@ -244,22 +447,30 @@ final class CameraNativa {
         fechar(s);
         fechar(a);
         fechar(l);
-        Log.w(TAG, "câmera pelo app: a Camera2 falhou: " + motivo);
-        if (!comReserva) {
-            estado = "erro: Camera2: " + motivo;
+        if (noMeio) {
+            religar(minha, mao, tela, comReserva, false, motivo);
             return;
         }
-        estado = "a Camera2 falhou (" + motivo + "); tentando a API antiga";
+        Log.w(TAG, "câmera pelo app: a Camera2 falhou: " + motivo);
+        if (!comReserva) {
+            desistir(minha, mao, tela, "Camera2: " + motivo);
+            return;
+        }
+        estado = volta() + "a Camera2 falhou (" + motivo + "); tentando a API antiga";
+        Historico.anotar("câmera: a Camera2 não entregou imagem (" + motivo + "); tentando a API antiga");
         mao.postDelayed(() -> abrirAntiga(minha, mao, tela, 0), FOLGA_ENTRE_CAMINHOS);
     }
 
-    private void quadroDaNova(ImageReader origem, int minha) {
+    private void quadroDaNova(ImageReader origem, final int minha, final int esta, Handler mao, int tela, boolean comReserva) {
         Image imagem = null;
+        boolean queda = false;
         try {
             imagem = origem.acquireLatestImage();
             if (imagem == null) return;
             synchronized (trava) {
                 if (novaMuda) return;
+                // teste da parada: depois de alguns quadros desta tentativa, os seguintes são jogados fora, como se a imagem tivesse parado
+                if (teste == TESTE_DA_PARADA && geracao == minha && abertura == esta && numero - numeroNaAbertura >= QUADROS_DO_TESTE) return;
             }
             Image.Plane brilho = imagem.getPlanes()[0];
             ByteBuffer dados = brilho.getBuffer();
@@ -267,7 +478,13 @@ final class CameraNativa {
             if (plano.length < total) plano = new byte[total];
             dados.get(plano, 0, total);
             reduzir(plano, total, brilho.getRowStride(), brilho.getPixelStride(), imagem.getWidth(), imagem.getHeight(),
-                    imagem.getTimestamp() / 1_000_000L, minha);
+                    imagem.getTimestamp() / 1_000_000L, minha, esta);
+            synchronized (trava) {
+                if (teste == TESTE_DA_QUEDA && geracao == minha && abertura == esta && numero - numeroNaAbertura >= QUADROS_DO_TESTE) {
+                    teste = 0;
+                    queda = true;
+                }
+            }
         } catch (Throwable e) {   // a câmera fechou no meio da leitura, ou um quadro veio estranho: o próximo resolve
             String erro = curto(e);
             synchronized (trava) {
@@ -276,6 +493,7 @@ final class CameraNativa {
         } finally {
             fechar(imagem);
         }
+        if (queda) falhaDaNova(minha, esta, mao, tela, comReserva, "erro de mentira, do teste automático");
     }
 
     /** Prefere a câmera que olha para a pessoa: frontal, depois externa (a das TVs), depois a que houver. */
@@ -323,7 +541,13 @@ final class CameraNativa {
     /* ---------- API antiga ---------- */
 
     private void abrirAntiga(final int minha, final Handler mao, final int tela, final int tentativa) {
-        if (!vale(minha)) return;
+        final int esta;
+        synchronized (trava) {
+            if (geracao != minha || encerrada) return;
+            esta = ++abertura;
+            numeroNaAbertura = numero;
+            suspeita = false;
+        }
         android.hardware.Camera camera = null;
         SurfaceTexture destino = null;
         try {
@@ -375,17 +599,18 @@ final class CameraNativa {
             camera.addCallbackBuffer(new byte[bytes]);
             camera.setPreviewCallbackWithBuffer((dados, origem) -> {
                 if (dados == null) return;
-                reduzir(dados, dados.length, passo, 1, largura, altura, SystemClock.elapsedRealtime(), minha);
+                reduzir(dados, dados.length, passo, 1, largura, altura, SystemClock.elapsedRealtime(), minha, esta);
                 try {
                     origem.addCallbackBuffer(dados);
                 } catch (RuntimeException e) {
                     // a câmera já foi solta
                 }
             });
+            camera.setErrorCallback((erro, origem) -> falhaDaAntiga(minha, esta, mao, tela, "a câmera avisou o erro " + erro + nomeDoErroAntigo(erro)));
             final String qual = "API antiga, câmera " + indice + ", " + largura + "×" + altura;
             final String porque;
             synchronized (trava) {
-                if (geracao != minha) throw new IllegalStateException("desligada no meio do caminho");
+                if (geracao != minha || abertura != esta) throw new IllegalStateException("desligada no meio do caminho");
                 antiga = camera;
                 textura = destino;
                 giro = emPe(info.orientation, info.facing == android.hardware.Camera.CameraInfo.CAMERA_FACING_BACK
@@ -395,29 +620,70 @@ final class CameraNativa {
                 porque = ressalva;
             }
             camera.startPreview();
-            estado = "ligada (" + qual + "), esperando a primeira imagem" + (porque.isEmpty() ? "" : "; a Camera2 falhou: " + porque);
+            estado = volta() + "ligada (" + qual + "), esperando a primeira imagem" + (porque.isEmpty() ? "" : "; a Camera2 falhou: " + porque);
             Log.i(TAG, "câmera pelo app: " + estado);
+            mao.postDelayed(() -> {
+                synchronized (trava) {
+                    if (geracao != minha || abertura != esta || numero > numeroNaAbertura) return;
+                }
+                falhaDaAntiga(minha, esta, mao, tela, "sem imagem em " + ESPERA_DA_ANTIGA / 1000 + " s");
+            }, ESPERA_DA_ANTIGA);
         } catch (Throwable e) {
             final String porque;
+            final boolean minhaVez;
             synchronized (trava) {
                 if (antiga == camera) antiga = null;
                 if (textura == destino) textura = null;
                 porque = ressalva;
+                minhaVez = geracao == minha && abertura == esta;
             }
             soltarAntiga(camera, destino);
-            if (!vale(minha)) return;
+            if (!minhaVez) return;
             if (tentativa == 0) {   // o sistema às vezes ainda está soltando a câmera: uma segunda chance, um pouco depois
                 mao.postDelayed(() -> abrirAntiga(minha, mao, tela, 1), 1200);
                 return;
             }
-            estado = "erro: " + (porque.isEmpty() ? "" : "Camera2: " + porque + "; ") + "API antiga: " + curto(e);
-            Log.w(TAG, "câmera pelo app: " + estado);
+            desistir(minha, mao, tela, (porque.isEmpty() ? "" : "Camera2: " + porque + "; ") + "API antiga: " + curto(e));
         }
+    }
+
+    /** Os códigos de erro da API antiga, por extenso, para o histórico. */
+    private static String nomeDoErroAntigo(int codigo) {
+        switch (codigo) {
+            case 2:     // CAMERA_ERROR_EVICTED
+                return " (outro programa tomou a câmera)";
+            case 100:   // CAMERA_ERROR_SERVER_DIED
+                return " (o serviço de câmera do Android caiu)";
+            default:
+                return "";
+        }
+    }
+
+    /** A tentativa "esta" pela API antiga parou de servir: religa se vinha entregando imagem; se nem chegou a entregar, acabou. */
+    private void falhaDaAntiga(final int minha, final int esta, final Handler mao, final int tela, String motivo) {
+        final android.hardware.Camera c;
+        final SurfaceTexture t;
+        final boolean noMeio;
+        final String porque;
+        synchronized (trava) {
+            if (geracao != minha || abertura != esta || encerrada) return;
+            abertura++;
+            noMeio = numero > numeroNaAbertura;
+            porque = ressalva;
+            c = antiga;
+            t = textura;
+            antiga = null;
+            textura = null;
+        }
+        soltarAntiga(c, t);
+        if (noMeio) religar(minha, mao, tela, false, true, motivo);
+        else desistir(minha, mao, tela, (porque.isEmpty() ? "" : "Camera2: " + porque + "; ") + "API antiga: " + motivo);
     }
 
     private static void soltarAntiga(android.hardware.Camera camera, SurfaceTexture destino) {
         if (camera != null) {
             try {
+                camera.setErrorCallback(null);
                 camera.setPreviewCallbackWithBuffer(null);
             } catch (Throwable e) {
                 // já estava solta
@@ -451,11 +717,13 @@ final class CameraNativa {
      * Cada ponto da grade é a média de todos os pontos da imagem que caem nele (até 6 x 6): com pouca luz a imagem
      * da câmera é ruidosa, e essa média é o que deixa o jogo enxergar uma mão de pouco contraste.
      */
-    private void reduzir(byte[] dados, int total, int passoLinha, int passoPonto, int largura, int altura, long quando, int minha) {
+    private void reduzir(byte[] dados, int total, int passoLinha, int passoPonto, int largura, int altura, long quando, int minha, int esta) {
         final int gl = pedidaL;
         final int ga = pedidaA;
+        String nota = null;     // o que este quadro tem para o histórico, anotado depois de soltar a trava
+        String claro = null;
         synchronized (trava) {
-            if (geracao != minha) return;   // quadro atrasado de uma câmera que já foi desligada
+            if (geracao != minha || abertura != esta) return;   // quadro atrasado de uma câmera que já foi desligada ou religada
             if (grade.length < gl * ga) grade = new byte[gl * ga];
             prepararTabelas(passoLinha, passoPonto, largura, altura, gl, ga);
             final int a = amostras;
@@ -486,17 +754,58 @@ final class CameraNativa {
             numero++;
             contados++;
             long agora = SystemClock.elapsedRealtime();
+            ultimoQuadro = agora;
+            suspeita = false;
+            int media = (int) (claridade / (gl * ga));
             boolean primeira = numero == 1;
-            if (primeira || agora - contadosDesde >= 2000) {
-                String ritmo = primeira ? "primeira imagem" : Math.round(contados * 1000f / (agora - contadosDesde)) + " quadros/s";
+            boolean voltou = religando;
+            if (voltou) {   // a câmera que tinha parado voltou a entregar imagem
+                religando = false;
+                nota = "câmera: imagem de volta " + decimos(agora - parouEm) + " s depois de parar (" + descricao + ")";
+            } else if (primeira) {
+                nota = "câmera: primeira imagem em " + decimos(agora - ligadaEm) + " s (" + descricao + ")";
+            }
+            if (primeira || voltou || agora - contadosDesde >= 2000) {
+                String ritmo = primeira ? "primeira imagem" : voltou ? "imagem de volta" : Math.round(contados * 1000f / (agora - contadosDesde)) + " quadros/s";
                 // O brilho médio denuncia uma câmera que abriu mas está tapada ou ainda recolhida: a imagem vem toda escura.
-                estado = "ligada (" + descricao + "), " + ritmo + ", brilho " + claridade / (gl * ga) + " de 255"
+                estado = "ligada (" + descricao + "), " + ritmo + ", brilho " + media + " de 255"
                         + (ressalva.isEmpty() ? "" : "; a Camera2 falhou: " + ressalva);
-                if (primeira) Log.i(TAG, "câmera pelo app: " + estado);
+                if (primeira || voltou) Log.i(TAG, "câmera pelo app: " + estado);
                 contados = 0;
                 contadosDesde = agora;
             }
+            // Uma imagem que escurece de repente e fica escura, com a câmera ainda ligada, é pista de câmera retrátil que desceu
+            // (ou de lente tapada). Só fica anotado: quem apaga a luz da sala causa o mesmo, e isso não é defeito.
+            if (brilhoHabitual < 0) brilhoHabitual = media;
+            if (!escureceu) {
+                if (brilhoHabitual >= 24 && media * 3 < brilhoHabitual) {
+                    if (++forasDoHabitual >= 30) {
+                        escureceu = true;
+                        forasDoHabitual = 0;
+                        claro = "câmera: a imagem escureceu de repente, com a câmera ligada (brilho de " + Math.round(brilhoHabitual) + " para " + media + " de 255)";
+                    }
+                } else {
+                    forasDoHabitual = 0;
+                    brilhoHabitual += (media - brilhoHabitual) * 0.02f;
+                }
+            } else if (media * 2 > brilhoHabitual) {
+                if (++forasDoHabitual >= 30) {
+                    escureceu = false;
+                    forasDoHabitual = 0;
+                    claro = "câmera: a imagem clareou de novo (brilho " + media + " de 255)";
+                }
+            } else {
+                forasDoHabitual = 0;
+            }
         }
+        if (nota != null) Historico.anotar(nota);
+        if (claro != null) Historico.anotar(claro);
+    }
+
+    /** Milissegundos em segundos com uma casa, com vírgula. */
+    private static String decimos(long ms) {
+        long d = Math.round(ms / 100.0);
+        return d / 10 + "," + d % 10;
     }
 
     /**
@@ -577,7 +886,7 @@ final class CameraNativa {
         }
     }
 
-    void desligar() {
+    void desligar(String motivo) {
         final CameraCaptureSession s;
         final CameraDevice a;
         final ImageReader l;
@@ -599,6 +908,8 @@ final class CameraNativa {
             textura = null;
             fio = null;
             numero = 0;
+            religando = false;
+            encerrada = false;
         }
         if (f == null) return;   // não havia câmera ligada nem abrindo
         fechar(s);
@@ -609,6 +920,7 @@ final class CameraNativa {
         String antes = estado;
         if (!antes.startsWith("desligada")) estado = "desligada (antes: " + antes + ")";   // o diagnóstico ainda mostra como foi a última vez
         Log.i(TAG, "câmera pelo app: desligada");
+        Historico.anotar("câmera: desligada (" + motivo + ")");
     }
 
     private static void fechar(AutoCloseable coisa) {

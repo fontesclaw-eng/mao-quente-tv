@@ -44,7 +44,7 @@ final class Diagnostico {
         return s.toString();
     }
 
-    private static String versaoDoApp(Context c) {
+    static String versaoDoApp(Context c) {
         try {
             return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
         } catch (Throwable e) {
