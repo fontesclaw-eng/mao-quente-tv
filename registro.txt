@@ -1,0 +1,238 @@
+--------- beginning of main
+--------- beginning of system
+12-26 13:01:45.835  2703  2703 I MaoQuente: histórico: app aberto, versão 1.14
+12-26 13:01:46.958  2703  2703 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:01:46.970  2703  2703 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:01:56.443  2703  2703 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:01:59.246  2703  2703 I MaoQuente: [mao-quente] fase ready, modo ptr (linha 673)
+12-26 13:02:02.497  2703  2703 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:02:05.827  2703  2703 I MaoQuente: [mao-quente] fase playing, modo ptr (linha 673)
+12-26 13:02:37.749  2703  2703 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:02:40.784  2703  2703 I MaoQuente: histórico: outra janela passou por cima do jogo
+12-26 13:02:49.713  2703  2703 I MaoQuente: histórico: o jogo voltou para a frente
+12-26 13:02:50.975  2703  2703 I MaoQuente: [mao-quente] câmera ligada: camera2 1, facing front {"aspectRatio":0.5625,"colorTemperature":0,"deviceId":"4fee06d173f1421cfff228cda8016cf067dfc178338f3af1cfd9633872f3d26b","exposureCompensation":0,"exposureMode":"continuous","exposureTime":150,"facingMode":"user","focusDistance":0.09799999743700027,"focusMode":"continuous","frameRate":30,"groupId":"ed4ee0d7121f9648f1d48eaf284d110980471b282bff8fb5e916756b16f2f6dc","height":640,"iso":100,"resizeMode":"none","torch":false,"whiteBalanceMode":"continuous","width":360} (linha 673)
+12-26 13:02:51.457  2703  2703 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:03:01.597  2703  2703 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: App Mão quente 1.14 (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: TV: Google AOSP TV on x86 (generic_x86), Android 11 (API 30) (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Sistema: RTU1.221129.002 dev-keys (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: WebView: com.google.android.webview 90.0.4430.91 (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Permissão de câmera: concedida (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Android (Camera2): 2 câmeras (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag:  · 0: traseira, nível completo (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag:  · 1: frontal, nível completo (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Android (API antiga): 2 câmeras (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Recursos da TV: câmera sim, câmera externa não, porta USB para aparelhos não (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: USB: 0 aparelhos, 0 de vídeo, 0 hubs (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Câmera lida pelo app: desligada (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Jogo: câmera ligada (360×640) (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Sensor: câmera a 10 quadros/s; brilho 109, 206 e 255 (escuro, meio, claro); ruído 2,5; limiar 14,1 (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Tela: 960×540 @2; qualidade 3; 13 quadros/s (linha 673)
+12-26 13:03:25.030  2703  2703 I MaoQuente: [mao-quente] diag: Desenho: Android Emulator OpenGL ES Translator (Google SwiftShader) (linha 673)
+12-26 13:03:32.138  4216  4216 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:03:33.155  4216  4216 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:03:33.159  4216  4216 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:03:36.277  4216  4216 I MaoQuente: [mao-quente] câmera ligada: camera2 1, facing front {"aspectRatio":0.5625,"colorTemperature":0,"deviceId":"241e6e470bb53cd36e994f05328924b9f9e1e25a44d4523ba0de249d4fc51224","exposureCompensation":0,"exposureMode":"continuous","exposureTime":85,"facingMode":"user","focusDistance":0.09799999743700027,"focusMode":"continuous","frameRate":30,"groupId":"a1317e6159b541af58c64cedc045e18ae160bca62dfde8aa6b950cf1ac35f5ce","height":640,"iso":100,"resizeMode":"none","torch":false,"whiteBalanceMode":"continuous","width":360} (linha 673)
+12-26 13:03:36.541  4216  4216 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:03:43.212  4216  4216 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:03:46.020  4445  4445 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:03:47.237  4445  4445 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:03:47.248  4445  4445 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:03:47.533  4445  4633 I MaoQuente: histórico: câmera: ligando
+12-26 13:03:47.561  4445  4680 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:03:47.625  4445  4680 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:03:47.864  4445  4680 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 224 de 255
+12-26 13:03:47.864  4445  4680 I MaoQuente: histórico: câmera: primeira imagem em 0,3 s (Camera2, 1, 640×360)
+12-26 13:03:50.233  4445  4445 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 224 de 255 (linha 673)
+12-26 13:03:50.233  4445  4445 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:03:50.233  4445  4445 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:03:50.720  4445  4445 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 2 quadros, 2 consultas de 0,8 ms; ligada (Camera2, 1, 640×360), 11 quadros/s, brilho 158 de 255 (linha 673)
+12-26 13:03:55.120  4445  4445 I MaoQuente: [mao-quente] câmera pelo app em 2,3 s: 5 quadros, 5 consultas de 8,3 ms; ligada (Camera2, 1, 640×360), 16 quadros/s, brilho 155 de 255 (linha 673)
+12-26 13:03:59.505  4445  4445 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:04:04.192  4802  4802 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:04:05.258  4802  4802 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:04:05.262  4802  4802 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:04:05.378  4802  4883 I MaoQuente: histórico: câmera: ligando
+12-26 13:04:05.481  4802  4888 I MaoQuente: câmera pelo app: ligada (API antiga, câmera 1, 640×360), esperando a primeira imagem
+12-26 13:04:05.959  4802  4888 I MaoQuente: câmera pelo app: ligada (API antiga, câmera 1, 640×360), primeira imagem, brilho 221 de 255
+12-26 13:04:05.959  4802  4888 I MaoQuente: histórico: câmera: primeira imagem em 0,6 s (API antiga, câmera 1, 640×360)
+12-26 13:04:08.868  4802  4802 I MaoQuente: [mao-quente] câmera pelo app: ligada (API antiga, câmera 1, 640×360), primeira imagem, brilho 221 de 255 (linha 673)
+12-26 13:04:08.868  4802  4802 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:04:08.868  4802  4802 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:04:08.986  4802  4802 I MaoQuente: [mao-quente] câmera pelo app em 2,8 s: 1 quadros, 1 consultas de 1,7 ms; ligada (API antiga, câmera 1, 640×360), 7 quadros/s, brilho 197 de 255 (linha 673)
+12-26 13:04:13.045  4802  4802 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 14 quadros, 14 consultas de 2,2 ms; ligada (API antiga, câmera 1, 640×360), 11 quadros/s, brilho 198 de 255 (linha 673)
+12-26 13:04:15.238  4802  4802 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:04:17.474  4930  4930 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:04:18.461  4930  4930 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:04:18.465  4930  4930 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:04:18.525  4930  5016 I MaoQuente: histórico: câmera: ligando
+12-26 13:04:18.561  4930  5019 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:04:18.608  4930  5019 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:04:26.768  4930  5019 W MaoQuente: câmera pelo app: a Camera2 falhou: sem imagem em 8 s
+12-26 13:04:26.768  4930  5019 I MaoQuente: histórico: câmera: a Camera2 não entregou imagem (sem imagem em 8 s); tentando a API antiga
+12-26 13:04:27.558  4930  5019 I MaoQuente: câmera pelo app: ligada (API antiga, câmera 1, 640×360), esperando a primeira imagem; a Camera2 falhou: sem imagem em 8 s
+12-26 13:04:27.798  4930  5019 I MaoQuente: câmera pelo app: ligada (API antiga, câmera 1, 640×360), primeira imagem, brilho 221 de 255; a Camera2 falhou: sem imagem em 8 s
+12-26 13:04:27.798  4930  5019 I MaoQuente: histórico: câmera: primeira imagem em 9,3 s (API antiga, câmera 1, 640×360)
+12-26 13:04:28.138  4930  4930 I MaoQuente: [mao-quente] câmera pelo app: ligada (API antiga, câmera 1, 640×360), primeira imagem, brilho 221 de 255; a Camera2 falhou: sem imagem em 8 s (linha 673)
+12-26 13:04:28.138  4930  4930 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:04:28.138  4930  4930 I MaoQuente: [mao-quente] fase warmup, modo cam (linha 673)
+12-26 13:04:28.238  4930  4930 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:04:30.230  4930  4930 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 8 quadros, 11 consultas de 4,5 ms; ligada (API antiga, câmera 1, 640×360), 7 quadros/s, brilho 197 de 255; a Camera2 falhou: sem imagem em 8 s (linha 673)
+12-26 13:04:34.333  4930  4930 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 21 quadros, 27 consultas de 1,9 ms; ligada (API antiga, câmera 1, 640×360), 11 quadros/s, brilho 198 de 255; a Camera2 falhou: sem imagem em 8 s (linha 673)
+12-26 13:04:34.333  4930  4930 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:04:40.437  5084  5084 I MaoQuente: histórico: app aberto, versão 1.14
+12-26 13:04:41.252  5084  5084 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:04:41.274  5084  5084 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:04:48.559  5084  5084 I MaoQuente: [mao-quente] câmera ligada: camera2 1, facing front {"aspectRatio":0.5625,"colorTemperature":0,"deviceId":"4106e5c5387dcbdc30210674ce4db13e8d0aee3f2d4613119145870cf272403d","exposureCompensation":0,"exposureMode":"continuous","exposureTime":0,"facingMode":"user","focusDistance":0.09799999743700027,"focusMode":"continuous","frameRate":30,"groupId":"520a924e20d698cc8a5df3dcc663d0671d11dff05d739672dd22e8f1be29023e","height":640,"iso":100,"resizeMode":"none","torch":false,"whiteBalanceMode":"continuous","width":360} (linha 673)
+12-26 13:04:48.937  5084  5084 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:04:51.307  5084  5084 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:04:57.278  5084  5084 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:05:03.998  5270  5270 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:05:04.591  5270  5270 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:05:04.596  5270  5270 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:05:04.705  5270  5350 I MaoQuente: histórico: câmera: ligando
+12-26 13:05:04.751  5270  5353 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:05:04.790  5270  5353 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:05:04.982  5270  5353 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 224 de 255
+12-26 13:05:04.982  5270  5353 I MaoQuente: histórico: câmera: primeira imagem em 0,3 s (Camera2, 1, 640×360)
+12-26 13:05:05.586  5270  5270 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 224 de 255 (linha 673)
+12-26 13:05:05.586  5270  5270 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:05:05.588  5270  5270 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:05:07.263  5270  5353 W MaoQuente: câmera pelo app: religando: erro de mentira, do teste automático
+12-26 13:05:07.263  5270  5353 I MaoQuente: histórico: câmera: parou no meio do jogo (erro de mentira, do teste automático); religando
+12-26 13:05:07.769  5270  5270 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 3 quadros, 3 consultas de 1,3 ms; religando: erro de mentira, do teste automático (linha 673)
+12-26 13:05:08.467  5270  5353 I MaoQuente: câmera pelo app: religando: abrindo (Camera2, 1, 640×360)
+12-26 13:05:08.553  5270  5353 I MaoQuente: câmera pelo app: religando: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:05:08.728  5270  5353 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), imagem de volta, brilho 223 de 255
+12-26 13:05:08.728  5270  5353 I MaoQuente: histórico: câmera: imagem de volta 1,5 s depois de parar (Camera2, 1, 640×360)
+12-26 13:05:12.016  5270  5270 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 9 quadros, 9 consultas de 11,2 ms; ligada (Camera2, 1, 640×360), 16 quadros/s, brilho 153 de 255 (linha 673)
+12-26 13:05:15.183  5270  5270 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:05:21.400  5270  5270 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: App Mão quente 1.14 (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: TV: Google AOSP TV on x86 (generic_x86), Android 11 (API 30) (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Sistema: RTU1.221129.002 dev-keys (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: WebView: com.google.android.webview 90.0.4430.91 (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Permissão de câmera: concedida (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Android (Camera2): 2 câmeras (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag:  · 0: traseira, nível completo (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag:  · 1: frontal, nível completo (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Android (API antiga): 2 câmeras (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Recursos da TV: câmera sim, câmera externa não, porta USB para aparelhos não (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: USB: 0 aparelhos, 0 de vídeo, 0 hubs (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Câmera lida pelo app: ligada (Camera2, 1, 640×360), 17 quadros/s, brilho 152 de 255 (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Jogo: câmera ligada, lida pelo app; a página recebe 8 quadros/s, 6,8 ms por consulta (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Sensor: câmera a 7 quadros/s; brilho 70, 140 e 245 (escuro, meio, claro); ruído 2,9; limiar 16,2 (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Tela: 960×540 @2; qualidade 3; 10 quadros/s (linha 673)
+12-26 13:05:33.804  5270  5270 I MaoQuente: [mao-quente] diag: Desenho: Android Emulator OpenGL ES Translator (Google SwiftShader) (linha 673)
+12-26 13:05:53.916  5502  5502 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:05:54.761  5502  5502 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:05:54.774  5502  5502 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:05:54.875  5502  5581 I MaoQuente: histórico: câmera: ligando
+12-26 13:05:54.891  5502  5586 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:05:54.932  5502  5586 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:05:55.082  5502  5586 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255
+12-26 13:05:55.082  5502  5586 I MaoQuente: histórico: câmera: primeira imagem em 0,2 s (Camera2, 1, 640×360)
+12-26 13:05:55.583  5502  5502 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255 (linha 673)
+12-26 13:05:55.583  5502  5502 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:05:55.669  5502  5502 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:05:57.822  5502  5502 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 4 quadros, 4 consultas de 10,6 ms; ligada (Camera2, 1, 640×360), 18 quadros/s, brilho 156 de 255 (linha 673)
+12-26 13:05:59.205  5502  5581 I MaoQuente: histórico: jogo: a imagem da câmera parou; esperando ela voltar
+12-26 13:05:59.285  5502  5502 I MaoQuente: [mao-quente] câmera: a imagem parou; o jogo espera (linha 673)
+12-26 13:06:01.855  5502  5502 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 0 quadros, 23 consultas de 4,4 ms; ligada (Camera2, 1, 640×360), 18 quadros/s, brilho 156 de 255 (linha 673)
+12-26 13:06:02.220  5502  5586 W MaoQuente: câmera pelo app: religando: a imagem parou de chegar
+12-26 13:06:02.220  5502  5586 I MaoQuente: histórico: câmera: parou no meio do jogo (a imagem parou de chegar); religando
+12-26 13:06:03.424  5502  5586 I MaoQuente: câmera pelo app: religando: abrindo (Camera2, 1, 640×360)
+12-26 13:06:03.499  5502  5586 I MaoQuente: câmera pelo app: religando: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:06:03.713  5502  5586 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), imagem de volta, brilho 223 de 255
+12-26 13:06:03.713  5502  5586 I MaoQuente: histórico: câmera: imagem de volta 1,5 s depois de parar (Camera2, 1, 640×360)
+12-26 13:06:03.825  5502  5581 I MaoQuente: histórico: jogo: a imagem da câmera voltou depois de 6,1 s
+12-26 13:06:04.067  5502  5502 I MaoQuente: [mao-quente] câmera: imagem de volta depois de 6,1 s (linha 673)
+12-26 13:06:04.939  5502  5502 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:06:05.871  5502  5502 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 8 quadros, 9 consultas de 5,7 ms; ligada (Camera2, 1, 640×360), 17 quadros/s, brilho 153 de 255 (linha 673)
+12-26 13:06:10.074  5502  5502 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 14 quadros, 16 consultas de 4,0 ms; ligada (Camera2, 1, 640×360), 23 quadros/s, brilho 152 de 255 (linha 673)
+12-26 13:06:11.067  5502  5502 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: App Mão quente 1.14 (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: TV: Google AOSP TV on x86 (generic_x86), Android 11 (API 30) (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Sistema: RTU1.221129.002 dev-keys (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: WebView: com.google.android.webview 90.0.4430.91 (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Permissão de câmera: concedida (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Android (Camera2): 2 câmeras (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag:  · 0: traseira, nível completo (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag:  · 1: frontal, nível completo (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Android (API antiga): 2 câmeras (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Recursos da TV: câmera sim, câmera externa não, porta USB para aparelhos não (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: USB: 0 aparelhos, 0 de vídeo, 0 hubs (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Câmera lida pelo app: ligada (Camera2, 1, 640×360), 23 quadros/s, brilho 153 de 255 (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Jogo: câmera ligada, lida pelo app; a página recebe 8 quadros/s, 2,6 ms por consulta (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Sensor: câmera a 9 quadros/s; brilho 65, 153 e 245 (escuro, meio, claro); ruído 3,7; limiar 20,7 (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Tela: 960×540 @2; qualidade 3; 10 quadros/s (linha 673)
+12-26 13:06:29.870  5502  5502 I MaoQuente: [mao-quente] diag: Desenho: Android Emulator OpenGL ES Translator (Google SwiftShader) (linha 673)
+12-26 13:06:49.801  5946  5946 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:06:50.650  5946  5946 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:06:50.654  5946  5946 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:06:50.783  5946  6061 I MaoQuente: histórico: câmera: ligando
+12-26 13:06:50.788  5946  6068 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:06:50.833  5946  6068 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:06:51.295  5946  6068 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255
+12-26 13:06:51.295  5946  6068 I MaoQuente: histórico: câmera: primeira imagem em 0,5 s (Camera2, 1, 640×360)
+12-26 13:06:53.770  5946  5946 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255 (linha 673)
+12-26 13:06:53.770  5946  5946 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:06:53.770  5946  5946 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:06:53.881  5946  5946 I MaoQuente: [mao-quente] câmera pelo app em 2,4 s: 1 quadros, 1 consultas de 1,7 ms; ligada (Camera2, 1, 640×360), 11 quadros/s, brilho 155 de 255 (linha 673)
+12-26 13:06:54.835  5946  5946 I MaoQuente: histórico: outra janela passou por cima do jogo; a câmera segue ligada
+12-26 13:06:55.164  5946  5946 I MaoQuente: histórico: alguma coisa da TV apareceu por cima do jogo (ele perdeu o foco)
+12-26 13:06:59.109  5946  5946 I MaoQuente: [mao-quente] câmera pelo app em 2,6 s: 5 quadros, 5 consultas de 5,0 ms; ligada (Camera2, 1, 640×360), 9 quadros/s, brilho 156 de 255 (linha 673)
+12-26 13:07:03.450  5946  5946 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:07:09.886  5946  5946 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+12-26 13:07:09.887  5946  5946 I MaoQuente: histórico: o jogo voltou para a frente
+12-26 13:07:09.888  5946  5946 I MaoQuente: histórico: o jogo voltou a ter o foco da TV
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: App Mão quente 1.14 (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: TV: Google AOSP TV on x86 (generic_x86), Android 11 (API 30) (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Sistema: RTU1.221129.002 dev-keys (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: WebView: com.google.android.webview 90.0.4430.91 (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Permissão de câmera: concedida (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Android (Camera2): 2 câmeras (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag:  · 0: traseira, nível completo (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag:  · 1: frontal, nível completo (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Android (API antiga): 2 câmeras (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Recursos da TV: câmera sim, câmera externa não, porta USB para aparelhos não (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: USB: 0 aparelhos, 0 de vídeo, 0 hubs (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Câmera lida pelo app: ligada (Camera2, 1, 640×360), 22 quadros/s, brilho 157 de 255 (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Jogo: câmera ligada, lida pelo app; a página recebe 10 quadros/s, 2,9 ms por consulta (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Sensor: câmera a 8 quadros/s; brilho 49, 144 e 244 (escuro, meio, claro); ruído 3,2; limiar 17,8 (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Tela: 960×540 @2; qualidade 3; 11 quadros/s (linha 673)
+12-26 13:07:31.649  5946  5946 I MaoQuente: [mao-quente] diag: Desenho: Android Emulator OpenGL ES Translator (Google SwiftShader) (linha 673)
+12-26 13:07:38.938  6360  6360 I MaoQuente: histórico: app aberto, versão 1.14 (reaberto para procurar a câmera)
+12-26 13:07:39.637  6360  6360 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:07:39.650  6360  6360 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:07:39.790  6360  6442 I MaoQuente: histórico: câmera: ligando
+12-26 13:07:39.800  6360  6447 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:07:39.855  6360  6447 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:07:40.254  6360  6447 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255
+12-26 13:07:40.254  6360  6447 I MaoQuente: histórico: câmera: primeira imagem em 0,4 s (Camera2, 1, 640×360)
+12-26 13:07:42.353  6360  6360 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255 (linha 673)
+12-26 13:07:42.353  6360  6360 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:07:42.353  6360  6360 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:07:42.486  6360  6360 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 1 quadros, 1 consultas de 0,7 ms; ligada (Camera2, 1, 640×360), 12 quadros/s, brilho 158 de 255 (linha 673)
+12-26 13:07:46.739  6360  6360 I MaoQuente: [mao-quente] câmera pelo app em 2,0 s: 12 quadros, 12 consultas de 6,2 ms; ligada (Camera2, 1, 640×360), 18 quadros/s, brilho 153 de 255 (linha 673)
+12-26 13:07:49.749  6360  6360 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
+12-26 13:07:55.767  6360  6360 I MaoQuente: [mao-quente] qualidade 3 (linha 673)
+--------- beginning of crash
+12-26 13:08:01.321  6360  6360 W MaoQuente: o processo da página caiu (1x)
+12-26 13:08:01.321  6360  6360 I MaoQuente: histórico: o processo da página do jogo caiu (travou); o jogo recomeça
+12-26 13:08:01.603  6360  6360 I MaoQuente: câmera pelo app: desligada
+12-26 13:08:01.603  6360  6360 I MaoQuente: histórico: câmera: desligada (a página do jogo caiu)
+12-26 13:08:01.610  6360  6360 I MaoQuente: histórico: app aberto, versão 1.14 (recomeçando com a câmera, depois da queda da página)
+12-26 13:08:01.792  6360  6360 I MaoQuente: [mao-quente] fase attract, modo none (linha 673)
+12-26 13:08:01.793  6360  6360 I MaoQuente: [mao-quente] pronto, tela 960x540 @2 (linha 673)
+12-26 13:08:01.852  6360  6442 I MaoQuente: histórico: câmera: ligando
+12-26 13:08:01.860  6360  6499 I MaoQuente: câmera pelo app: abrindo (Camera2, 1, 640×360)
+12-26 13:08:01.916  6360  6499 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), esperando a primeira imagem
+12-26 13:08:02.226  6360  6499 I MaoQuente: câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255
+12-26 13:08:02.226  6360  6499 I MaoQuente: histórico: câmera: primeira imagem em 0,4 s (Camera2, 1, 640×360)
+12-26 13:08:03.681  6360  6360 I MaoQuente: [mao-quente] câmera pelo app: ligada (Camera2, 1, 640×360), primeira imagem, brilho 223 de 255 (linha 673)
+12-26 13:08:03.681  6360  6360 I MaoQuente: [mao-quente] câmera ligada pelo app (linha 673)
+12-26 13:08:03.681  6360  6360 I MaoQuente: [mao-quente] fase warmup, modo cam, dois jogadores (linha 673)
+12-26 13:08:04.877  6360  6360 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 4 quadros, 4 consultas de 13,4 ms; ligada (Camera2, 1, 640×360), 14 quadros/s, brilho 159 de 255 (linha 673)
+12-26 13:08:08.852  6360  6360 I MaoQuente: [mao-quente] câmera pelo app em 2,1 s: 9 quadros, 9 consultas de 14,3 ms; ligada (Camera2, 1, 640×360), 22 quadros/s, brilho 158 de 255 (linha 673)
+12-26 13:08:12.344  6360  6360 I MaoQuente: [mao-quente] qualidade 2 (linha 673)
